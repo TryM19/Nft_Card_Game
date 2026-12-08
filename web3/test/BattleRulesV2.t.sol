@@ -1,0 +1,890 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.28;
+
+import {Test} from 'forge-std/Test.sol';
+import {console} from 'forge-std/console.sol';
+
+import {AvaxGodsCardsV2} from '../contracts/AvaxGodsCardsV2.sol';
+import {BattleRulesV2} from '../contracts/BattleRulesV2.sol';
+import {CardBattle} from '../contracts/CardBattle.sol';
+
+/// @dev 规则合约 v2（五行玩法）的测试。每个数值都按 docs/五行玩法-进度.md 的规则手算过，写在注释里。
+///      v2 的 HP、攻击、防御、伤害按万分之一记，注释里写的是页面上的数（ONE = 1）
+contract BattleRulesV2Test is Test {
+  AvaxGodsCardsV2 cards;
+  CardBattle battle;
+  BattleRulesV2 rules;
+
+  address admin = makeAddr('admin');
+  address alice = makeAddr('alice'); // 玩家 0（开房）
+  address bob = makeAddr('bob'); // 玩家 1（加入）
+
+  string constant CID = 'bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy';
+  int256 constant ONE = 10_000; // 页面上的 1 = 链上的 1 万
+
+  // 属性：和真链一样「火」是 #1，再加金、木、水、土
+  uint32 constant FIRE = 1;
+  uint32 constant METAL = 2;
+  uint32 constant WOOD = 3;
+  uint32 constant WATER = 4;
+  uint32 constant EARTH = 5;
+
+  // 技能：1 点火、2 治疗、3 强攻（加攻击）、4 坚守（加防御）、5 聚气（回 Mana）、6 回魔（全防御时多回 Mana）
+  uint32 constant IGNITE = 1;
+  uint32 constant HEAL = 2;
+  uint32 constant RAGE = 3;
+  uint32 constant GUARD = 4;
+  uint32 constant FOCUS = 5;
+  uint32 constant RESTORE = 6;
+
+  // 卡种：#1 火人（火）、#2 金卫（金）、#3 木灵（木）、#4 水灵（水）、#5 土偶（土），原生值都是 15
+  uint256 constant FIRE_MAN = 1;
+  uint256 constant METAL_GUARD = 2;
+  uint256 constant WOOD_SPIRIT = 3;
+  uint256 constant WATER_SPIRIT = 4;
+  uint256 constant EARTH_DOLL = 5;
+
+  // 每个测试前：部署三个合约并互相登记；alice、bob 注册，各有每种卡 8 张；配好技能效果和五行的克制表、相生表
+  function setUp() public {
+    cards = new AvaxGodsCardsV2(admin);
+    battle = new CardBattle(cards);
+    rules = new BattleRulesV2(cards, address(battle));
+
+    vm.prank(alice);
+    cards.registerPlayer(unicode'爱丽丝');
+    vm.prank(bob);
+    cards.registerPlayer('Bob');
+
+    vm.startPrank(admin);
+    cards.addElement(unicode'火');
+    cards.addElement(unicode'金');
+    cards.addElement(unicode'木');
+    cards.addElement(unicode'水');
+    cards.addElement(unicode'土');
+    cards.addSkill(unicode'点火', '');
+    cards.addSkill(unicode'治疗', '');
+    cards.addSkill(unicode'强攻', '');
+    cards.addSkill(unicode'坚守', '');
+    cards.addSkill(unicode'聚气', '');
+    cards.addSkill(unicode'回魔', '');
+
+    // #1 火人：点火（5 次、每回合最多 2 次、每次耗 1）
+    AvaxGodsCardsV2.CardSkill[] memory skills = new AvaxGodsCardsV2.CardSkill[](1);
+    skills[0] = AvaxGodsCardsV2.CardSkill(IGNITE, 5, 2, 1, 0);
+    cards.createCardType(_cardInput(unicode'火人', FIRE, skills));
+    // #2 金卫：坚守（3 次、耗 1）
+    skills = new AvaxGodsCardsV2.CardSkill[](1);
+    skills[0] = AvaxGodsCardsV2.CardSkill(GUARD, 3, 0, 1, 0);
+    cards.createCardType(_cardInput(unicode'金卫', METAL, skills));
+    // #3 木灵：治疗（3 次、耗 2）、聚气（3 次、耗 0）
+    skills = new AvaxGodsCardsV2.CardSkill[](2);
+    skills[0] = AvaxGodsCardsV2.CardSkill(HEAL, 3, 0, 2, 0);
+    skills[1] = AvaxGodsCardsV2.CardSkill(FOCUS, 3, 0, 0, 0);
+    cards.createCardType(_cardInput(unicode'木灵', WOOD, skills));
+    // #4 水灵：强攻（3 次、耗 1）
+    skills = new AvaxGodsCardsV2.CardSkill[](1);
+    skills[0] = AvaxGodsCardsV2.CardSkill(RAGE, 3, 0, 1, 0);
+    cards.createCardType(_cardInput(unicode'水灵', WATER, skills));
+    // #5 土偶：回魔（3 次、耗 0、每次多回 2）
+    skills = new AvaxGodsCardsV2.CardSkill[](1);
+    skills[0] = AvaxGodsCardsV2.CardSkill(RESTORE, 3, 0, 0, 2);
+    cards.createCardType(_cardInput(unicode'土偶', EARTH, skills));
+
+    for (uint256 id = 1; id <= 5; id++) {
+      cards.mint(alice, id, 8);
+      cards.mint(bob, id, 8);
+    }
+    cards.setBattleContract(address(battle));
+    battle.setRules(address(rules));
+
+    rules.setSkillEffects(IGNITE, _effect(BattleRulesV2.EffectKind.Burn, 2, 2)); // 点火：每回合烧 2，持续 2 回合
+    rules.setSkillEffects(HEAL, _effect(BattleRulesV2.EffectKind.Heal, 5, 0)); // 治疗：回 5 HP
+    rules.setSkillEffects(RAGE, _effect(BattleRulesV2.EffectKind.BoostAttack, 3, 3)); // 强攻：攻击 +3，持续 3 回合
+    rules.setSkillEffects(GUARD, _effect(BattleRulesV2.EffectKind.BoostDefense, 4, 1)); // 坚守：防御 +4，1 回合
+    rules.setSkillEffects(FOCUS, _effect(BattleRulesV2.EffectKind.GainMana, 2, 0)); // 聚气：回 2 Mana
+
+    // 五行相克，各攻击 +20%、防御 −15%
+    BattleRulesV2.CounterValue[] memory counters = new BattleRulesV2.CounterValue[](5);
+    counters[0] = BattleRulesV2.CounterValue(WOOD, EARTH, 20, 15);
+    counters[1] = BattleRulesV2.CounterValue(EARTH, WATER, 20, 15);
+    counters[2] = BattleRulesV2.CounterValue(WATER, FIRE, 20, 15);
+    counters[3] = BattleRulesV2.CounterValue(FIRE, METAL, 20, 15);
+    counters[4] = BattleRulesV2.CounterValue(METAL, WOOD, 20, 15);
+    rules.setCounters(counters);
+    // 五行相生，每点 0.1
+    BattleRulesV2.GenerationValue[] memory generations = new BattleRulesV2.GenerationValue[](5);
+    generations[0] = BattleRulesV2.GenerationValue(WOOD, FIRE, 10);
+    generations[1] = BattleRulesV2.GenerationValue(FIRE, EARTH, 10);
+    generations[2] = BattleRulesV2.GenerationValue(EARTH, METAL, 10);
+    generations[3] = BattleRulesV2.GenerationValue(METAL, WATER, 10);
+    generations[4] = BattleRulesV2.GenerationValue(WATER, WOOD, 10);
+    rules.setGenerations(generations);
+    vm.stopPrank();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 小工具
+  // ---------------------------------------------------------------------------
+
+  // 拼创建卡种的参数：原生值 15，没有额外出牌消耗
+  function _cardInput(string memory name, uint32 elementId, AvaxGodsCardsV2.CardSkill[] memory skills)
+    internal
+    pure
+    returns (AvaxGodsCardsV2.CardTypeInput memory input)
+  {
+    input.name = name;
+    input.elementId = elementId;
+    input.nativePoints = 15;
+    input.skills = skills;
+    input.maxSupply = 1000;
+    input.metadataCID = CID;
+  }
+
+  // 只有一个效果的数组
+  function _effect(BattleRulesV2.EffectKind kind, int32 value, uint8 duration)
+    internal
+    pure
+    returns (BattleRulesV2.SkillEffect[] memory effects)
+  {
+    effects = new BattleRulesV2.SkillEffect[](1);
+    effects[0] = BattleRulesV2.SkillEffect(kind, value, duration);
+  }
+
+  // 只改一格的克制表
+  function _counter(uint32 attacker, uint32 defender, uint16 attackBonus, uint16 defenseCut)
+    internal
+    pure
+    returns (BattleRulesV2.CounterValue[] memory entries)
+  {
+    entries = new BattleRulesV2.CounterValue[](1);
+    entries[0] = BattleRulesV2.CounterValue(attacker, defender, attackBonus, defenseCut);
+  }
+
+  // 只改一格的相生表
+  function _generation(uint32 supporter, uint32 target, uint16 perPoint)
+    internal
+    pure
+    returns (BattleRulesV2.GenerationValue[] memory entries)
+  {
+    entries = new BattleRulesV2.GenerationValue[](1);
+    entries[0] = BattleRulesV2.GenerationValue(supporter, target, perPoint);
+  }
+
+  // 默认携带（slot 0、1 火人；2、3 木灵；4 金卫；5 水灵；6、7 土偶）
+  function _deck() internal pure returns (uint256[8] memory) {
+    return [FIRE_MAN, FIRE_MAN, WOOD_SPIRIT, WOOD_SPIRIT, METAL_GUARD, WATER_SPIRIT, EARTH_DOLL, EARTH_DOLL];
+  }
+
+  // 一次不用技能的普通出牌
+  function _p(uint8 slot, uint8 attack, uint8 defense) internal pure returns (BattleRulesV2.Play memory play) {
+    play.slot = slot;
+    play.attack = attack;
+    play.defense = defense;
+  }
+
+  // 一次用技能的普通出牌：uses[k] = 这张牌第 k 个技能用几次
+  function _ps(uint8 slot, uint8 attack, uint8 defense, uint8[] memory uses) internal pure returns (BattleRulesV2.Play memory play) {
+    play = _p(slot, attack, defense);
+    play.skillUses = uses;
+  }
+
+  // 一次辅助进攻的主牌：分 points 点到攻击，辅助本回合的第 target 张牌（从 1 数）
+  function _sup(uint8 slot, uint8 points, uint8 target) internal pure returns (BattleRulesV2.Play memory play) {
+    play = _p(slot, points, 0);
+    play.support = target;
+  }
+
+  // 一次辅助防御的主牌：分 points 点到防御
+  function _supd(uint8 slot, uint8 points, uint8 target) internal pure returns (BattleRulesV2.Play memory play) {
+    play = _p(slot, 0, points);
+    play.support = target;
+  }
+
+  // 一次用技能的辅助
+  function _sups(uint8 slot, uint8 points, uint8 target, uint8[] memory uses) internal pure returns (BattleRulesV2.Play memory play) {
+    play = _sup(slot, points, target);
+    play.skillUses = uses;
+  }
+
+  // [a]
+  function _u(uint8 a) internal pure returns (uint8[] memory uses) {
+    uses = new uint8[](1);
+    uses[0] = a;
+  }
+
+  // [a, b]
+  function _u(uint8 a, uint8 b) internal pure returns (uint8[] memory uses) {
+    uses = new uint8[](2);
+    uses[0] = a;
+    uses[1] = b;
+  }
+
+  // 出一张牌的亮牌内容
+  function _m(BattleRulesV2.Play memory a) internal pure returns (bytes memory) {
+    BattleRulesV2.Play[] memory plays = new BattleRulesV2.Play[](1);
+    plays[0] = a;
+    return abi.encode(BattleRulesV2.Move(plays));
+  }
+
+  // 出两张牌的亮牌内容
+  function _m(BattleRulesV2.Play memory a, BattleRulesV2.Play memory b) internal pure returns (bytes memory) {
+    BattleRulesV2.Play[] memory plays = new BattleRulesV2.Play[](2);
+    plays[0] = a;
+    plays[1] = b;
+    return abi.encode(BattleRulesV2.Move(plays));
+  }
+
+  // 出三张牌的亮牌内容
+  function _m(BattleRulesV2.Play memory a, BattleRulesV2.Play memory b, BattleRulesV2.Play memory c)
+    internal
+    pure
+    returns (bytes memory)
+  {
+    BattleRulesV2.Play[] memory plays = new BattleRulesV2.Play[](3);
+    plays[0] = a;
+    plays[1] = b;
+    plays[2] = c;
+    return abi.encode(BattleRulesV2.Move(plays));
+  }
+
+  // 不出牌（盖一个空的）
+  function _idle() internal pure returns (bytes memory) {
+    return '';
+  }
+
+  // alice 开房、bob 加入（都用默认携带），返回对局编号
+  function _start() internal returns (uint256 id) {
+    vm.prank(alice);
+    id = battle.createMatch(unicode'测试房间', _deck());
+    vm.prank(bob);
+    battle.joinMatch(id, _deck());
+  }
+
+  // player 盖牌
+  function _commit(uint256 id, address player, bytes memory move, bytes32 salt) internal {
+    uint32 round = battle.getMatch(id).round;
+    bytes32 commitment = battle.commitHash(id, round, player, move, salt);
+    vm.prank(player);
+    battle.commitMove(id, commitment);
+  }
+
+  // player 亮牌
+  function _reveal(uint256 id, address player, bytes memory move, bytes32 salt) internal {
+    vm.prank(player);
+    battle.revealMove(id, move, salt);
+  }
+
+  // 完整打一回合：双方盖牌、亮牌（第二个亮牌时自动结算）
+  function _round(uint256 id, bytes memory move0, bytes memory move1) internal {
+    _commit(id, alice, move0, 'salt-a');
+    _commit(id, bob, move1, 'salt-b');
+    _reveal(id, alice, move0, 'salt-a');
+    _reveal(id, bob, move1, 'salt-b');
+  }
+
+  // 双方盖牌、alice 亮牌，留下 bob 的亮牌（触发结算的那一笔）给测试自己发，好在它前面写 expectEmit
+  function _roundUntilLastReveal(uint256 id, bytes memory move0, bytes memory move1) internal {
+    _commit(id, alice, move0, 'salt-a');
+    _commit(id, bob, move1, 'salt-b');
+    _reveal(id, alice, move0, 'salt-a');
+  }
+
+  // 读规则合约里的对局状态
+  function _state(uint256 id) internal view returns (BattleRulesV2.MatchState memory) {
+    return rules.getMatchState(id);
+  }
+
+  // 检查一个玩家的 HP（按万分之一）和 Mana
+  function _assertHpMana(uint256 id, uint256 seat, int256 hp, int256 mana) internal view {
+    BattleRulesV2.MatchState memory s = _state(id);
+    assertEq(s.players[seat].hp, hp, 'hp');
+    assertEq(s.players[seat].mana, mana, 'mana');
+  }
+
+  // 一张牌的明细数组（攻防按万分之一）
+  function _ints(int256 a) internal pure returns (int256[] memory list) {
+    list = new int256[](1);
+    list[0] = a;
+  }
+
+  // 两张牌的明细数组
+  function _ints(int256 a, int256 b) internal pure returns (int256[] memory list) {
+    list = new int256[](2);
+    list[0] = a;
+    list[1] = b;
+  }
+
+  // 一张牌的倍率数组（百分比）
+  function _pcts(uint16 a) internal pure returns (uint16[] memory list) {
+    list = new uint16[](1);
+    list[0] = a;
+  }
+
+  // 两张牌的倍率数组
+  function _pcts(uint16 a, uint16 b) internal pure returns (uint16[] memory list) {
+    list = new uint16[](2);
+    list[0] = a;
+    list[1] = b;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 版本、规则设置
+  // ---------------------------------------------------------------------------
+
+  // 版本号、记数单位；没改过的规则设置是默认值 100 / 10 / 13
+  function test_VersionScaleAndDefaultSettings() public view {
+    assertEq(rules.RULES_VERSION(), 2);
+    assertEq(rules.VALUE_SCALE(), ONE);
+    BattleRulesV2.RuleSettings memory settings = rules.getSettingsAt(rules.configVersion());
+    assertEq(settings.startHp, 100);
+    assertEq(settings.supportMax, 10);
+    assertEq(settings.supportTotalMax, 13);
+  }
+
+  // 开局 HP 按开局时的规则设置；改了只影响之后开局的对局
+  function test_StartHpFromSettings() public {
+    uint256 id = _start();
+    _assertHpMana(id, 0, 100 * ONE, 15);
+
+    vm.prank(admin);
+    rules.setSettings(BattleRulesV2.RuleSettings(150, 10, 13));
+    _assertHpMana(id, 1, 100 * ONE, 15);
+
+    vm.prank(alice);
+    battle.forfeit(id);
+    uint256 id2 = _start();
+    _assertHpMana(id2, 0, 150 * ONE, 15);
+    _assertHpMana(id2, 1, 150 * ONE, 15);
+  }
+
+  // 规则设置：只有管理员能改；范围不对的回滚；改完旧版本还查得到
+  function test_SettingsValidationAndHistory() public {
+    vm.prank(alice);
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.NotAdmin.selector, alice));
+    rules.setSettings(BattleRulesV2.RuleSettings(100, 10, 13));
+
+    vm.startPrank(admin);
+    vm.expectRevert(BattleRulesV2.InvalidSettings.selector);
+    rules.setSettings(BattleRulesV2.RuleSettings(0, 10, 13)); // 开局 HP 至少 1
+    vm.expectRevert(BattleRulesV2.InvalidSettings.selector);
+    rules.setSettings(BattleRulesV2.RuleSettings(10_001, 10, 13)); // 最多 10000
+    vm.expectRevert(BattleRulesV2.InvalidSettings.selector);
+    rules.setSettings(BattleRulesV2.RuleSettings(100, 0, 13)); // 辅助至少能分 1 点
+    vm.expectRevert(BattleRulesV2.InvalidSettings.selector);
+    rules.setSettings(BattleRulesV2.RuleSettings(100, 11, 13)); // 一张最多 10（只能往小调）
+    vm.expectRevert(BattleRulesV2.InvalidSettings.selector);
+    rules.setSettings(BattleRulesV2.RuleSettings(100, 10, 9)); // 加起来的上限不能比一张的还小
+    vm.expectRevert(BattleRulesV2.InvalidSettings.selector);
+    rules.setSettings(BattleRulesV2.RuleSettings(100, 10, 14)); // 加起来最多 13（只能往小调）
+
+    uint64 before = rules.configVersion();
+    rules.setSettings(BattleRulesV2.RuleSettings(120, 8, 12));
+    vm.stopPrank();
+    assertEq(rules.configVersion(), before + 1);
+    assertEq(rules.getSettingsAt(before + 1).startHp, 120);
+    assertEq(rules.getSettingsAt(before + 1).supportMax, 8);
+    assertEq(rules.getSettingsAt(before).startHp, 100); // 历史还在
+  }
+
+  // ---------------------------------------------------------------------------
+  // 基本结算（和 v1 一样，只是按万分之一记）
+  // ---------------------------------------------------------------------------
+
+  // 伤害 = 攻击 − 对方防御；出牌扣 3；只分防御的牌回 3（火打火不在克制表里）
+  function test_BasicDamageScaled() public {
+    uint256 id = _start();
+    // alice：火人攻 5（→ 12）；bob：火人防 3（扣 3、回 3 → 15）；bob 受 5 − 3 = 2
+    _round(id, _m(_p(0, 5, 0)), _m(_p(0, 0, 3)));
+    _assertHpMana(id, 0, 100 * ONE, 12);
+    _assertHpMana(id, 1, 98 * ONE, 15);
+    assertEq(_state(id).players[0].slots[0].pointsLeft, 10);
+    assertEq(_state(id).round, 2);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 相克
+  // ---------------------------------------------------------------------------
+
+  // 火克金：火人攻 5 打金卫防 3 → 攻击 5 × 1.2 = 6，金卫防御 3 × 0.85 = 2.55，bob 受 3.45；明细事件里记下倍率
+  function test_CounterBoostsAttackAndCutsDefense() public {
+    uint256 id = _start();
+    _roundUntilLastReveal(id, _m(_p(0, 5, 0)), _m(_p(4, 0, 3)));
+
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.RoundDetail(
+      id,
+      1,
+      BattleRulesV2.SideDetail(0, _ints(6 * ONE), _ints(0), _pcts(100), _pcts(120), _pcts(100), 6 * ONE, 0)
+    );
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.RoundDetail(
+      id,
+      1,
+      BattleRulesV2.SideDetail(1, _ints(0), _ints(25_500), _pcts(100), _pcts(100), _pcts(85), 0, 25_500)
+    );
+    _reveal(id, bob, _m(_p(4, 0, 3)), 'salt-b');
+
+    _assertHpMana(id, 1, 965_500, 15); // 96.55
+    _assertHpMana(id, 0, 100 * ONE, 12);
+  }
+
+  // 克制只看对方防御的牌：对方那张金卫只进攻、或者对方没出牌，都不加
+  function test_NoCounterAgainstAttackOrIdle() public {
+    uint256 id = _start();
+    // 第 1 回合：bob 金卫攻 3（没防御）→ alice 火人攻 5 不加；双方互相受伤
+    _round(id, _m(_p(0, 5, 0)), _m(_p(4, 3, 0)));
+    _assertHpMana(id, 1, 95 * ONE, 12);
+    _assertHpMana(id, 0, 97 * ONE, 12);
+    // 第 2 回合：bob 不出牌 → 不加
+    _round(id, _m(_p(1, 5, 0)), _idle());
+    _assertHpMana(id, 1, 90 * ONE, 13);
+  }
+
+  // 有辅助的主牌防御时也算「防御的牌」，照样被克制；辅助牌本身不算
+  function test_CounterAgainstSupportedDefender() public {
+    uint256 id = _start();
+    // bob：金卫防 2 + 土偶辅助 3 到防御（土生金）→ 金卫防御 2 × 1.3 = 2.6（辅助点数不加）；扣 6、金卫回 3 → 12
+    // alice：火人攻 5，金卫在防御 → 攻击 × 1.2 = 6，金卫防御 2.6 × 0.85 = 2.21；bob 受 3.79 → 96.21；bob 没有进攻的牌
+    _round(id, _m(_p(0, 5, 0)), _m(_p(4, 0, 2), _supd(6, 3, 1)));
+    _assertHpMana(id, 1, 962_100, 12);
+    _assertHpMana(id, 0, 100 * ONE, 12);
+  }
+
+  // 对方几张防御牌都被克制时，攻击只乘一次，取最高的加成；每张被克制的防御牌按各自的减弱算
+  function test_CounterTakesHighestNotStacked() public {
+    vm.prank(admin);
+    rules.setCounters(_counter(FIRE, WATER, 50, 30)); // 测试用：火打水攻击 +50%、防御 −30%
+    uint256 id = _start();
+    // bob：金卫防 2、水灵防 2（扣 6 回 6 → 15）；alice 火人攻 10 → 取 1.5 倍 = 15（不是 10 × 1.2 × 1.5）
+    // bob 的防御：金卫 2 × 0.85 = 1.7、水灵 2 × 0.7 = 1.4，共 3.1；bob 受 15 − 3.1 = 11.9
+    _round(id, _m(_p(0, 10, 0)), _m(_p(4, 0, 2), _p(5, 0, 2)));
+    _assertHpMana(id, 1, 881_000, 15); // 88.1
+  }
+
+  // 用户的例子：对方土牌防 6、火牌防 4，我用木牌攻 10 → 只有土牌被克制：攻击 12，防御 6 × 0.85 + 4 = 9.1，伤害 2.9
+  function test_DefenseCutOnlyOnCounteredCard() public {
+    uint256 id = _start();
+    // bob：土偶防 6、火人防 4（扣 6 回 6 → 15）；alice：木灵攻 10（→ 12）
+    _round(id, _m(_p(2, 10, 0)), _m(_p(6, 0, 6), _p(0, 0, 4)));
+    _assertHpMana(id, 1, 971_000, 15); // 97.1
+    _assertHpMana(id, 0, 100 * ONE, 12);
+  }
+
+  // 几张进攻的牌克制同一张防御牌，防御只减一次：两张火人各攻 5 打金卫防 4 → 攻击 6 + 6 = 12，防御 4 × 0.85 = 3.4
+  function test_DefenseCutOnceForManyAttackers() public {
+    uint256 id = _start();
+    _round(id, _m(_p(0, 5, 0), _p(1, 5, 0)), _m(_p(4, 0, 4)));
+    _assertHpMana(id, 1, 914_000, 15); // 100 − (12 − 3.4) = 91.4
+    _assertHpMana(id, 0, 100 * ONE, 9);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 相生（辅助）
+  // ---------------------------------------------------------------------------
+
+  // 用户的例子：火分 5 攻、木辅助分 10 → 攻击 (5 + 10) × 2 = 30
+  function test_SupportUserExample() public {
+    uint256 id = _start();
+    // alice 扣 3 + 3 → 9，不回；原生值：火人 15 − 5 = 10、木灵 15 − 10 = 5
+    _round(id, _m(_p(0, 5, 0), _sup(2, 10, 1)), _idle());
+    _assertHpMana(id, 1, 70 * ONE, 16);
+    _assertHpMana(id, 0, 100 * ONE, 9);
+    assertEq(_state(id).players[0].slots[0].pointsLeft, 10);
+    assertEq(_state(id).players[0].slots[2].pointsLeft, 5);
+  }
+
+  // 一张牌一回合只能攻或防：同时分了攻击和防御（普通牌、辅助牌都一样）→ 没行动，+1 Mana，原生值不扣
+  function test_SplitAttackAndDefenseIsInvalid() public {
+    uint256 id = _start();
+    _round(id, _m(_p(0, 3, 2)), _idle());
+    _assertHpMana(id, 0, 100 * ONE, 16);
+
+    BattleRulesV2.Play memory split = _p(2, 2, 1);
+    split.support = 1;
+    _round(id, _m(_p(0, 5, 0), split), _idle());
+    _assertHpMana(id, 0, 100 * ONE, 17);
+    _assertHpMana(id, 1, 100 * ONE, 17);
+    assertEq(_state(id).players[0].slots[0].pointsLeft, 15);
+    assertEq(_state(id).players[0].slots[2].pointsLeft, 15);
+  }
+
+  // 主牌防御时，辅助点数不加到防御上，只乘倍率：火防 4、木辅助 10 → 防御 4 × 2 = 8；防御的牌照样回 3
+  function test_SupportForDefenderOnlyMultiplies() public {
+    uint256 id = _start();
+    _roundUntilLastReveal(id, _m(_p(0, 0, 4), _supd(2, 10, 1)), _m(_p(0, 10, 0)));
+
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.RoundDetail(
+      id,
+      1,
+      BattleRulesV2.SideDetail(0, _ints(0, 0), _ints(8 * ONE, 0), _pcts(200, 0), _pcts(100, 0), _pcts(100, 0), 0, 8 * ONE)
+    );
+    _reveal(id, bob, _m(_p(0, 10, 0)), 'salt-b');
+
+    // alice 扣 6、回 3 → 12；bob 火人攻 10 → alice 受 10 − 8 = 2
+    _assertHpMana(id, 0, 98 * ONE, 12);
+    _assertHpMana(id, 1, 100 * ONE, 12);
+  }
+
+  // 辅助点数要分在主牌的同一个动作里：主牌攻击时辅助分到防御、主牌防御时辅助分到攻击 → 都算没行动
+  function test_SupportMustFollowMainAction() public {
+    uint256 id = _start();
+    _round(id, _m(_p(0, 5, 0), _supd(2, 3, 1)), _idle());
+    _round(id, _m(_p(0, 0, 4), _sup(2, 3, 1)), _idle());
+    _assertHpMana(id, 0, 100 * ONE, 17);
+    _assertHpMana(id, 1, 100 * ONE, 17);
+    assertEq(_state(id).players[0].slots[0].pointsLeft, 15);
+    assertEq(_state(id).players[0].slots[2].pointsLeft, 15);
+  }
+
+  // 两张辅助加起来最多 13 点：火攻 2、木辅助 10 + 3 → (2 + 13) × 2.3 = 34.5
+  function test_TwoSupportsUpTo13() public {
+    uint256 id = _start();
+    _round(id, _m(_p(0, 2, 0), _sup(2, 10, 1), _sup(3, 3, 1)), _idle());
+    _assertHpMana(id, 1, 655_000, 16); // 65.5
+    _assertHpMana(id, 0, 100 * ONE, 6);
+  }
+
+  // 增益和克制一起，小数直接用：火攻 5 + 木辅助 3 → 8 × 1.3 = 10.4；打金卫 → × 1.2 = 12.48；金卫防 2 × 0.85 = 1.7；bob 受 10.78
+  function test_SupportAndCounterDecimals() public {
+    uint256 id = _start();
+    _roundUntilLastReveal(id, _m(_p(0, 5, 0), _sup(2, 3, 1)), _m(_p(4, 0, 2)));
+
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.RoundDetail(
+      id,
+      1,
+      BattleRulesV2.SideDetail(0, _ints(124_800, 0), _ints(0, 0), _pcts(130, 0), _pcts(120, 0), _pcts(100, 0), 124_800, 0)
+    );
+    _reveal(id, bob, _m(_p(4, 0, 2)), 'salt-b');
+
+    _assertHpMana(id, 1, 892_200, 15); // 89.22
+    _assertHpMana(id, 0, 100 * ONE, 9);
+  }
+
+  // 不合法的辅助都算没行动：+1 Mana，原生值不扣
+  function test_InvalidSupportsAreNoAction() public {
+    uint256 id = _start();
+    _round(id, _m(_p(0, 5, 0), _sup(4, 3, 1)), _idle()); // 金不生火
+    _round(id, _m(_p(0, 5, 0), _sup(2, 11, 1)), _idle()); // 一张辅助超过 10 点
+    _round(id, _m(_p(0, 2, 0), _sup(2, 10, 1), _sup(3, 4, 1)), _idle()); // 加起来 14，超过 13
+    _round(id, _m(_sup(2, 3, 1)), _idle()); // 辅助自己
+    _round(id, _m(_p(0, 5, 0), _sup(2, 3, 3)), _idle()); // 辅助的牌不存在
+    _round(id, _m(_p(0, 5, 0), _sup(2, 3, 1), _sup(5, 3, 2)), _idle()); // 水灵辅助的木灵本身是辅助
+    _assertHpMana(id, 0, 100 * ONE, 21);
+    _assertHpMana(id, 1, 100 * ONE, 21);
+
+    BattleRulesV2.MatchState memory s = _state(id);
+    assertEq(s.players[0].slots[0].pointsLeft, 15);
+    assertEq(s.players[0].slots[2].pointsLeft, 15);
+    assertEq(s.players[0].slots[3].pointsLeft, 15);
+  }
+
+  // 辅助牌的技能、出牌加成照常（不乘倍率），出牌消耗照扣
+  function test_SupportCardSkillsAndBonusStillWork() public {
+    vm.prank(admin);
+    rules.setCardBonus(WOOD_SPIRIT, BattleRulesV2.CardBonus(1, 1, 2, 0));
+    uint256 id = _start();
+    // alice：火人攻 5 + 木灵辅助 5 并用治疗：扣 3 + 3 + 2 = 8 → 7，加成 +1 → 8，不回
+    // HP：加成 +1、治疗 +5 → 106；攻击 (5 + 5) × 1.5 = 15，加上木灵的攻击加成 2 → 17
+    _round(id, _m(_p(0, 5, 0), _sups(2, 5, 1, _u(1))), _idle());
+    _assertHpMana(id, 0, 106 * ONE, 8);
+    _assertHpMana(id, 1, 83 * ONE, 16);
+  }
+
+  // 防御的牌有辅助也回 Mana；辅助牌自己不回（用了回魔也不回）
+  function test_DefenderRestoresManaButSupportDoesNot() public {
+    uint256 id = _start();
+    // alice：金卫防 2 + 土偶辅助 3 到防御并用回魔（土生金）：扣 3 + 3 + 0 = 6 → 9；金卫回 3 → 12（土偶不回 3 + 2）
+    BattleRulesV2.Play memory helper = _supd(6, 3, 1);
+    helper.skillUses = _u(1);
+    _round(id, _m(_p(4, 0, 2), helper), _idle());
+    _assertHpMana(id, 0, 100 * ONE, 12);
+    _assertHpMana(id, 1, 100 * ONE, 16);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 组合
+  // ---------------------------------------------------------------------------
+
+  // 属性组合：火牌和木牌同一回合都用了技能 → 额外烧 3
+  function test_ElementCombo() public {
+    vm.prank(admin);
+    rules.setElementComboEffects(WOOD, FIRE, _effect(BattleRulesV2.EffectKind.Burn, 3, 1));
+    uint256 id = _start();
+    // alice：火人防 1 + 点火（扣 4 回 3）、木灵防 1 + 治疗（扣 5 回 3）→ 12，HP 105；bob 烧 2 + 3 = 5
+    bytes memory move = _m(_ps(0, 0, 1, _u(1)), _ps(2, 0, 1, _u(1)));
+    _roundUntilLastReveal(id, move, _idle());
+
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.ComboTriggered(id, 1, 0, true, FIRE, WOOD);
+    _reveal(id, bob, _idle(), 'salt-b');
+
+    _assertHpMana(id, 0, 105 * ONE, 12);
+    _assertHpMana(id, 1, 95 * ONE, 16);
+  }
+
+  // 属性组合要两张不同属性的牌都用了技能：两张火牌、或者木牌没用技能，都不触发
+  function test_ElementComboNeedsTwoElementsWithSkills() public {
+    vm.prank(admin);
+    rules.setElementComboEffects(WOOD, FIRE, _effect(BattleRulesV2.EffectKind.Burn, 3, 1));
+    uint256 id = _start();
+    // 第 1 回合：两张火人防 1 + 点火（扣 8 回 6 → 13）→ bob 烧 2 + 2 = 4，没有组合
+    _round(id, _m(_ps(0, 0, 1, _u(1)), _ps(1, 0, 1, _u(1))), _idle());
+    _assertHpMana(id, 1, 96 * ONE, 16);
+    // 第 2 回合：火人防 1 + 点火、木灵防 1 不用技能（扣 7 回 6 → 12）→ 上回合的两次点火还烧 4，新点火 2，没有组合
+    _round(id, _m(_ps(0, 0, 1, _u(1)), _p(2, 0, 1)), _idle());
+    _assertHpMana(id, 1, 90 * ONE, 17);
+    _assertHpMana(id, 0, 100 * ONE, 12);
+  }
+
+  // 技能组合和属性组合都满足时都触发：点火 + 治疗额外烧 5，火 + 木额外烧 3
+  function test_SkillAndElementCombosBothTrigger() public {
+    vm.startPrank(admin);
+    rules.setComboEffects(IGNITE, HEAL, _effect(BattleRulesV2.EffectKind.Burn, 5, 1));
+    rules.setElementComboEffects(WOOD, FIRE, _effect(BattleRulesV2.EffectKind.Burn, 3, 1));
+    vm.stopPrank();
+    uint256 id = _start();
+    bytes memory move = _m(_ps(0, 0, 1, _u(1)), _ps(2, 0, 1, _u(1)));
+    _roundUntilLastReveal(id, move, _idle());
+
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.ComboTriggered(id, 1, 0, false, IGNITE, HEAL);
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.ComboTriggered(id, 1, 0, true, FIRE, WOOD);
+    _reveal(id, bob, _idle(), 'salt-b');
+
+    // bob 烧 2 + 5 + 3 = 10
+    _assertHpMana(id, 1, 90 * ONE, 16);
+    _assertHpMana(id, 0, 105 * ONE, 12);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 新效果
+  // ---------------------------------------------------------------------------
+
+  // 加攻击挂在自己身上，持续 3 回合，只在本回合有攻击时才加
+  function test_BoostAttack() public {
+    uint256 id = _start();
+    // 第 1 回合：水灵攻 2 + 强攻（扣 4 → 11）→ 攻击 2 + 3 = 5
+    _round(id, _m(_ps(5, 2, 0, _u(1))), _idle());
+    _assertHpMana(id, 1, 95 * ONE, 16);
+    assertEq(uint8(_state(id).players[0].effects[0].kind), uint8(BattleRulesV2.EffectKind.BoostAttack));
+    // 第 2 回合：火人只防 2（扣 3 回 3 → 11）→ 没有攻击，不加
+    _round(id, _m(_p(0, 0, 2)), _idle());
+    _assertHpMana(id, 1, 95 * ONE, 17);
+    _assertHpMana(id, 0, 100 * ONE, 11);
+    // 第 3 回合：火人攻 1（→ 8）→ 1 + 3 = 4
+    _round(id, _m(_p(0, 1, 0)), _idle());
+    _assertHpMana(id, 1, 91 * ONE, 18);
+    // 第 4 回合：强攻到期，火人攻 1（→ 5）→ 1
+    _round(id, _m(_p(1, 1, 0)), _idle());
+    _assertHpMana(id, 1, 90 * ONE, 19);
+    _assertHpMana(id, 0, 100 * ONE, 5);
+  }
+
+  // 加防御：金卫防 1 + 坚守；bob 火人攻 10 打金卫（火克金）→ 攻击 12，金卫的防御点 1 × 0.85 = 0.85，
+  // 加防御是固定数不减：0.85 + 4 = 4.85；alice 受 12 − 4.85 = 7.15
+  function test_BoostDefense() public {
+    uint256 id = _start();
+    // alice 扣 3 + 1、回 3 → 14
+    _round(id, _m(_ps(4, 0, 1, _u(1))), _m(_p(0, 10, 0)));
+    _assertHpMana(id, 0, 928_500, 14); // 92.85
+    _assertHpMana(id, 1, 100 * ONE, 12);
+  }
+
+  // 回 Mana 当场加：木灵攻 1 + 聚气 ×2 → 扣 3、回 2 × 2 → 16
+  function test_GainMana() public {
+    uint256 id = _start();
+    _round(id, _m(_ps(2, 1, 0, _u(0, 2))), _idle());
+    _assertHpMana(id, 0, 100 * ONE, 16);
+    _assertHpMana(id, 1, 99 * ONE, 16);
+  }
+
+  // 新效果的检查：加攻击、加防御要持续至少 1 回合；回 Mana 当场生效（持续回合 0）、数值至少 1
+  function test_NewEffectValidation() public {
+    vm.startPrank(admin);
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.InvalidEffect.selector, 0));
+    rules.setSkillEffects(RAGE, _effect(BattleRulesV2.EffectKind.BoostAttack, 3, 0));
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.InvalidEffect.selector, 0));
+    rules.setSkillEffects(FOCUS, _effect(BattleRulesV2.EffectKind.GainMana, 2, 1));
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.InvalidEffect.selector, 0));
+    rules.setSkillEffects(FOCUS, _effect(BattleRulesV2.EffectKind.GainMana, 0, 0));
+    rules.setSkillEffects(GUARD, _effect(BattleRulesV2.EffectKind.BoostDefense, 6, 2));
+    vm.stopPrank();
+    assertEq(rules.getSkillEffects(GUARD)[0].value, 6);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 表的设置和查询
+  // ---------------------------------------------------------------------------
+
+  // 克制表、相生表：只有管理员能改；属性要存在、不能是同一个；数值范围（相生只能往小调）；一批只加一次版本；
+  // 填 0 = 删掉，历史还在
+  function test_ElementTablesValidationAndQuery() public {
+    vm.prank(alice);
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.NotAdmin.selector, alice));
+    rules.setCounters(_counter(FIRE, METAL, 20, 15));
+
+    vm.startPrank(admin);
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.UnknownElement.selector, uint32(6)));
+    rules.setCounters(_counter(FIRE, 6, 20, 15));
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.UnknownElement.selector, uint32(0)));
+    rules.setGenerations(_generation(0, FIRE, 10));
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.SameElement.selector, FIRE));
+    rules.setCounters(_counter(FIRE, FIRE, 20, 15));
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.InvalidPercent.selector, 0));
+    rules.setCounters(_counter(FIRE, METAL, 901, 15)); // 攻击最多加 900%
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.InvalidPercent.selector, 0));
+    rules.setCounters(_counter(FIRE, METAL, 20, 101)); // 防御最多减 100%
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.InvalidPercent.selector, 0));
+    rules.setGenerations(_generation(WOOD, FIRE, 11)); // 每点最多 0.1（只能往小调）
+
+    uint64 before = rules.configVersion();
+    rules.setCounters(_counter(FIRE, METAL, 0, 0)); // 删掉火克金
+    vm.stopPrank();
+    assertEq(rules.configVersion(), before + 1);
+
+    (uint256 n, uint16[] memory attackBonus, uint16[] memory defenseCut, uint16[] memory generation) =
+      rules.getElementTablesAt(before);
+    assertEq(n, 5);
+    assertEq(attackBonus[(FIRE - 1) * 5 + (METAL - 1)], 20); // 删之前的版本还有
+    assertEq(defenseCut[(FIRE - 1) * 5 + (METAL - 1)], 15);
+    assertEq(attackBonus[(METAL - 1) * 5 + (FIRE - 1)], 0); // 金不克火
+    assertEq(defenseCut[(WATER - 1) * 5 + (FIRE - 1)], 15);
+    assertEq(generation[(WOOD - 1) * 5 + (FIRE - 1)], 10);
+    assertEq(generation[(FIRE - 1) * 5 + (WOOD - 1)], 0); // 火不生木
+
+    (, attackBonus, defenseCut, ) = rules.getElementTablesAt(before + 1);
+    assertEq(attackBonus[(FIRE - 1) * 5 + (METAL - 1)], 0);
+    assertEq(defenseCut[(FIRE - 1) * 5 + (METAL - 1)], 0);
+  }
+
+  // 属性组合表：不分先后（存成小的在前），查询按 n × n 排；同属性、属性不存在、效果太多都回滚
+  function test_ElementCombosTable() public {
+    vm.startPrank(admin);
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.SameElement.selector, WOOD));
+    rules.setElementComboEffects(WOOD, WOOD, _effect(BattleRulesV2.EffectKind.Burn, 3, 1));
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.UnknownElement.selector, uint32(9)));
+    rules.setElementComboEffects(9, WOOD, _effect(BattleRulesV2.EffectKind.Burn, 3, 1));
+    vm.expectRevert(BattleRulesV2.TooManyEffects.selector);
+    rules.setElementComboEffects(FIRE, WOOD, new BattleRulesV2.SkillEffect[](4));
+
+    uint64 next = rules.configVersion() + 1;
+    vm.expectEmit(address(rules));
+    emit BattleRulesV2.ElementComboEffectsSet(next, FIRE, WOOD, _effect(BattleRulesV2.EffectKind.Burn, 3, 1));
+    rules.setElementComboEffects(WOOD, FIRE, _effect(BattleRulesV2.EffectKind.Burn, 3, 1));
+    vm.stopPrank();
+
+    (uint256 n, BattleRulesV2.SkillEffect[][] memory effects) = rules.getElementCombosAt(rules.configVersion());
+    assertEq(n, 5);
+    assertEq(effects.length, 25);
+    assertEq(effects[(FIRE - 1) * 5 + (WOOD - 1)].length, 1);
+    assertEq(effects[(FIRE - 1) * 5 + (WOOD - 1)][0].value, 3);
+    assertEq(effects[(WOOD - 1) * 5 + (FIRE - 1)].length, 0); // 只填小的在前的格子
+  }
+
+  // 后台改表只影响之后开局的对局：这局删掉火克金以后还照克制算，新开的对局不加不减
+  function test_TablesSnapshotPerMatch() public {
+    uint256 id = _start();
+    vm.prank(admin);
+    rules.setCounters(_counter(FIRE, METAL, 0, 0));
+
+    _round(id, _m(_p(0, 5, 0)), _m(_p(4, 0, 3))); // 还是 6 − 2.55 = 3.45
+    _assertHpMana(id, 1, 965_500, 15);
+
+    vm.prank(alice);
+    battle.forfeit(id);
+    uint256 id2 = _start();
+    _round(id2, _m(_p(0, 5, 0)), _m(_p(4, 0, 3))); // 新对局：5 − 3 = 2
+    _assertHpMana(id2, 1, 98 * ONE, 15);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 出牌格式、胜负、权限、gas
+  // ---------------------------------------------------------------------------
+
+  // v1 格式的出牌（每张牌少了 support）在 v2 对局里解出来不合法 → 没行动；超过 3 张 → 格式不对
+  function test_MoveFormatV2() public {
+    uint256 id = _start();
+    V1Play[] memory oldPlays = new V1Play[](1);
+    oldPlays[0] = V1Play(0, 5, 0, new uint8[](0));
+    _round(id, abi.encode(V1Move(oldPlays)), _idle());
+    _assertHpMana(id, 0, 100 * ONE, 16);
+    _assertHpMana(id, 1, 100 * ONE, 16);
+    assertEq(_state(id).players[0].slots[0].pointsLeft, 15);
+
+    BattleRulesV2.Play[] memory four = new BattleRulesV2.Play[](4);
+    for (uint8 i = 0; i < 4; i++) {
+      four[i] = _p(i, 1, 0);
+    }
+    bytes memory tooMany = abi.encode(BattleRulesV2.Move(four));
+    _commit(id, alice, tooMany, 'a');
+    _commit(id, bob, _idle(), 'b');
+    vm.expectEmit(address(battle));
+    emit CardBattle.MoveRevealed(id, 2, alice, tooMany, false);
+    _reveal(id, alice, tooMany, 'a');
+    _reveal(id, bob, _idle(), 'b');
+    _assertHpMana(id, 0, 100 * ONE, 17);
+  }
+
+  // 开局 HP 10，一回合打 10.4 → bob 剩 −0.4，alice 赢
+  function test_WinWithDecimalDamage() public {
+    vm.prank(admin);
+    rules.setSettings(BattleRulesV2.RuleSettings(10, 10, 13));
+    uint256 id = _start();
+    _round(id, _m(_p(0, 5, 0), _sup(2, 3, 1)), _idle());
+
+    assertEq(_state(id).players[1].hp, -4_000);
+    CardBattle.Match memory m = battle.getMatch(id);
+    assertEq(uint8(m.status), uint8(CardBattle.Status.Finished));
+    assertEq(m.winner, alice);
+  }
+
+  // 规则合约的开局和结算只有对战合约能调
+  function test_RulesOnlyCallableByBattle() public {
+    vm.prank(alice);
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.NotBattle.selector, alice));
+    rules.startMatch(1, _deck(), _deck());
+
+    vm.prank(alice);
+    vm.expectRevert(abi.encodeWithSelector(BattleRulesV2.NotBattle.selector, alice));
+    rules.resolveRound(1, '', '');
+  }
+
+  // 一回合最重的情况（双方各出 3 张：主牌、带技能的辅助、带技能的普通牌；技能组合和三对属性组合都配上）要多少 gas
+  function test_GasOfHeaviestRound() public {
+    vm.startPrank(admin);
+    rules.setComboEffects(IGNITE, HEAL, _effect(BattleRulesV2.EffectKind.Burn, 1, 1));
+    rules.setComboEffects(IGNITE, RAGE, _effect(BattleRulesV2.EffectKind.Burn, 1, 1));
+    rules.setComboEffects(HEAL, RAGE, _effect(BattleRulesV2.EffectKind.Burn, 1, 1));
+    rules.setElementComboEffects(WOOD, FIRE, _effect(BattleRulesV2.EffectKind.Burn, 1, 1));
+    rules.setElementComboEffects(WATER, FIRE, _effect(BattleRulesV2.EffectKind.WeakenDefense, 1, 1));
+    rules.setElementComboEffects(WATER, WOOD, _effect(BattleRulesV2.EffectKind.BoostAttack, 1, 1));
+    vm.stopPrank();
+    uint256 id = _start();
+
+    // 每方：火人攻 1 + 点火（4）、木灵辅助 3 + 治疗（5）、水灵防 1 + 强攻（4）= 13
+    bytes memory move = _m(_ps(0, 1, 0, _u(1)), _sups(2, 3, 1, _u(1)), _ps(5, 0, 1, _u(1)));
+    _roundUntilLastReveal(id, move, move);
+
+    uint256 gasBefore = gasleft();
+    _reveal(id, bob, move, 'salt-b');
+    uint256 used = gasBefore - gasleft();
+    console.log('heaviest v2 round, reveal + resolve gas:', used);
+    assertLt(used, 3_000_000);
+    assertEq(_state(id).round, 2);
+  }
+
+  /// @dev v1 的出牌格式（测试 v1 格式在 v2 对局里怎么处理）
+  struct V1Play {
+    uint8 slot;
+    uint8 attack;
+    uint8 defense;
+    uint8[] skillUses;
+  }
+
+  struct V1Move {
+    V1Play[] plays;
+  }
+}

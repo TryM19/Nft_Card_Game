@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="670" viewBox="0 0 520 670">
+  <!-- 黄土（土）：一层层的黄土梯田，坡上冒出一棵新芽，金色的光点慢慢往上升；
+       新芽背后一圈走了一大半的光环，表示「过几回合才生效」。
+       主体画在中间一段：3D 卡面只露出大约第 175 ~ 495 行（基础卡牌第 2 步，11-04） -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e2008"/>
+      <stop offset="0.55" stop-color="#1f1506"/>
+      <stop offset="1" stop-color="#0e0902"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fde68a" stop-opacity="0.45"/>
+      <stop offset="0.6" stop-color="#d6a35c" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#d6a35c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sprout" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d9f99d"/>
+      <stop offset="1" stop-color="#65a30d"/>
+    </linearGradient>
+    <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.65"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 底色、属性水印、新芽背后的光 -->
+  <rect width="520" height="670" fill="url(#bg)"/>
+  <text x="260" y="470" font-size="420" text-anchor="middle" font-family="KaiTi, STKaiti, serif" fill="#d6a35c" fill-opacity="0.08">土</text>
+  <circle cx="260" cy="318" r="170" fill="url(#halo)"/>
+
+  <!-- 光环：虚线一圈，亮的那段走了一大半（过几回合才生效），头上一个亮点 -->
+  <g fill="none" stroke-linecap="round">
+    <circle cx="260" cy="318" r="100" stroke="#fde68a" stroke-opacity="0.2" stroke-width="3" stroke-dasharray="3 9"/>
+    <path d="M 260 218 A 100 100 0 1 1 173.4 368" stroke="#fde68a" stroke-opacity="0.55" stroke-width="4" filter="url(#bloom)"/>
+  </g>
+  <circle cx="173.4" cy="368" r="6" fill="#fef3c7" filter="url(#bloom)"/>
+
+  <!-- 黄土梯田：从远到近五层，越近越深，每层上沿一道亮边 -->
+  <path d="M 0 440 C 80 424, 160 428, 240 434 C 320 440, 420 424, 520 430 L 520 670 L 0 670 Z" fill="#e2b866"/>
+  <path d="M 0 440 C 80 424, 160 428, 240 434 C 320 440, 420 424, 520 430" fill="none" stroke="#f6d58e" stroke-width="3"/>
+  <path d="M 0 476 C 90 462, 180 466, 260 470 C 350 474, 440 460, 520 466 L 520 670 L 0 670 Z" fill="#cf9c4f"/>
+  <path d="M 0 476 C 90 462, 180 466, 260 470 C 350 474, 440 460, 520 466" fill="none" stroke="#eac57c" stroke-width="3"/>
+  <path d="M 0 516 C 100 502, 190 506, 270 512 C 360 518, 440 502, 520 508 L 520 670 L 0 670 Z" fill="#b98338"/>
+  <path d="M 0 516 C 100 502, 190 506, 270 512 C 360 518, 440 502, 520 508" fill="none" stroke="#d6a35c" stroke-width="3"/>
+  <path d="M 0 560 C 100 546, 200 550, 280 556 C 370 562, 450 546, 520 552 L 520 670 L 0 670 Z" fill="#9c6a27"/>
+  <path d="M 0 560 C 100 546, 200 550, 280 556 C 370 562, 450 546, 520 552" fill="none" stroke="#b98338" stroke-width="3"/>
+  <path d="M 0 608 C 110 594, 210 598, 290 604 C 380 610, 460 596, 520 600 L 520 670 L 0 670 Z" fill="#7d5219"/>
+  <path d="M 0 608 C 110 594, 210 598, 290 604 C 380 610, 460 596, 520 600" fill="none" stroke="#9c6a27" stroke-width="3"/>
+
+  <!-- 新芽：长在第二层的坡上，底下一小堆土 -->
+  <ellipse cx="260" cy="472" rx="36" ry="9" fill="#e2b866"/>
+  <path d="M 260 472 C 256 440, 264 406, 258 360" stroke="#4d7c0f" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M 258 374 C 226 348, 194 346, 172 362 C 194 388, 230 392, 258 374 Z" fill="url(#sprout)" stroke="#3f6212" stroke-width="1.5" filter="url(#bloom)"/>
+  <path d="M 259 362 C 290 328, 326 324, 350 338 C 330 368, 292 374, 259 362 Z" fill="url(#sprout)" stroke="#3f6212" stroke-width="1.5" filter="url(#bloom)"/>
+  <path d="M 256 370 C 236 362, 214 360, 196 364 M 260 358 C 282 346, 306 340, 328 340" fill="none" stroke="#3f6212" stroke-width="1.5" stroke-opacity="0.6"/>
+
+  <!-- 往上升的光点 -->
+  <g fill="#fde68a">
+    <circle cx="228" cy="452" r="3" fill-opacity="0.85"/>
+    <circle cx="296" cy="444" r="2.6" fill-opacity="0.8"/>
+    <circle cx="210" cy="410" r="2.2" fill-opacity="0.7"/>
+    <circle cx="314" cy="404" r="2.4" fill-opacity="0.7"/>
+    <circle cx="236" cy="306" r="2" fill-opacity="0.6"/>
+    <circle cx="290" cy="290" r="2.2" fill-opacity="0.6"/>
+    <circle cx="256" cy="262" r="1.8" fill-opacity="0.5"/>
+    <circle cx="334" cy="250" r="1.6" fill-opacity="0.45"/>
+    <circle cx="190" cy="270" r="1.6" fill-opacity="0.45"/>
+  </g>
+  <g fill="#bef264">
+    <circle cx="272" cy="320" r="2" fill-opacity="0.6"/>
+    <circle cx="224" cy="332" r="1.6" fill-opacity="0.5"/>
+    <circle cx="304" cy="312" r="1.6" fill-opacity="0.5"/>
+  </g>
+
+  <rect width="520" height="670" fill="url(#vignette)"/>
+</svg>

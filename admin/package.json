@@ -1,0 +1,24 @@
+{
+  "name": "admin",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AVAX Gods 资源管理后台：卡牌、战场、界面素材的可视化增删改查",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "viem": "^2.57.8"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.2.0",
+    "autoprefixer": "^10.6.1",
+    "postcss": "^8.5.30",
+    "tailwindcss": "^3.4.19",
+    "vite": "^7.3.7"
+  }
+}

@@ -1,0 +1,86 @@
+# Overlay for a private, disposable Hardhat game on this computer (Compose 2.24.4+).
+services:
+  ipfs:
+    ports: !override
+      - "127.0.0.1:15001:5001"
+    volumes: !override
+      - local-ipfs:/data/ipfs
+
+  local-chain:
+    build:
+      context: .
+      dockerfile: web3/Dockerfile.local
+    image: nft-card-local-chain:dev
+    command: ["node", "node_modules/hardhat/dist/src/cli.js", "node", "--hostname", "0.0.0.0", "--port", "8546", "--chain-id", "31337"]
+    ports:
+      - "127.0.0.1:18546:8546"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8546',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})}).then(r=>r.json()).then(x=>process.exit(x.result==='0x7a69'?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  local-init:
+    image: nft-card-local-chain:dev
+    pull_policy: never
+    depends_on:
+      local-chain: { condition: service_healthy }
+      ipfs: { condition: service_started }
+    environment:
+      LOCAL_L1_RPC_URL: http://local-chain:8546
+      IPFS_API_URL: http://ipfs:5001
+      LOCAL_GAME_FAUCET_KEY: ${LOCAL_GAME_FAUCET_KEY:?请运行 npm run local:up}
+    command: ["node", "scripts/seed-local-game.mjs"]
+    restart: "no"
+
+  asset-server:
+    ports: !override
+      - "127.0.0.1:14000:4000"
+    environment:
+      PUBLIC_BASE_URL: http://127.0.0.1:14000
+      CORS_ORIGINS: http://127.0.0.1:18080,http://127.0.0.1:18081
+      FAUCET_RPC_URL: http://local-chain:8546
+      FAUCET_CHAIN_ID: 31337
+      FAUCET_PRIVATE_KEY: ${LOCAL_GAME_FAUCET_KEY:?请运行 npm run local:up}
+    depends_on:
+      local-init: { condition: service_completed_successfully }
+
+  training-server:
+    ports: !override
+      - "127.0.0.1:14100:4100"
+    environment:
+      RPC_URL: http://local-chain:8546
+      CHAIN_ID: 31337
+      CARDS_ADDRESS: &cards '0x5FbDB2315678afecb367f032d93F642f64180aa3'
+      CORS_ORIGINS: http://127.0.0.1:18080
+    depends_on:
+      local-init: { condition: service_completed_successfully }
+
+  client:
+    ports: !override
+      - "127.0.0.1:18080:80"
+    build:
+      args:
+        VITE_L1_RPC_URL: &rpc http://127.0.0.1:18546
+        VITE_L1_CHAIN_ID: 31337
+        VITE_L1_CHAIN_NAME: NFT Card Local
+        VITE_CARDS_ADDRESS: *cards
+        VITE_POOL_ADDRESS: &pool '0x700b6a60ce7eaaea56f065753d8dcb9653dbad35'
+        VITE_ASSET_API_URL: http://127.0.0.1:14000
+        VITE_ADMIN_URL: http://127.0.0.1:18081
+        VITE_TRAINING_API_URL: http://127.0.0.1:14100
+
+  admin:
+    ports: !override
+      - "127.0.0.1:18081:80"
+    build:
+      args:
+        VITE_L1_RPC_URL: *rpc
+        VITE_L1_CHAIN_ID: 31337
+        VITE_L1_CHAIN_NAME: NFT Card Local
+        VITE_CARDS_ADDRESS: *cards
+        VITE_POOL_ADDRESS: *pool
+        VITE_ASSET_API_URL: http://127.0.0.1:14000
+
+volumes:
+  local-ipfs:

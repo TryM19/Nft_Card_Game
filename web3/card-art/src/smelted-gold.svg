@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="670" viewBox="0 0 520 670">
+  <!-- 熔炼金水（金）：倾斜的坩埚倒出发光的金水，落地溅起金花。
+       主体画在中间一段：3D 卡面只露出大约第 175 ~ 495 行（基础卡牌第 2 步，11-04） -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1f07"/>
+      <stop offset="0.6" stop-color="#171003"/>
+      <stop offset="1" stop-color="#0a0701"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.58" cy="0.66" r="0.55">
+      <stop offset="0" stop-color="#fde047" stop-opacity="0.55"/>
+      <stop offset="0.45" stop-color="#f59e0b" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="molten" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffbe6"/>
+      <stop offset="0.25" stop-color="#fde047"/>
+      <stop offset="0.7" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#ea580c"/>
+    </linearGradient>
+    <radialGradient id="pool" cx="0.5" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#fffbe6"/>
+      <stop offset="0.35" stop-color="#fde047"/>
+      <stop offset="0.8" stop-color="#f59e0b"/>
+      <stop offset="1" stop-color="#b45309"/>
+    </radialGradient>
+    <linearGradient id="iron" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1b1c22"/>
+      <stop offset="0.35" stop-color="#4b4e5a"/>
+      <stop offset="0.6" stop-color="#2c2e37"/>
+      <stop offset="1" stop-color="#121318"/>
+    </linearGradient>
+    <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.65"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 底色、属性水印、金水的光 -->
+  <rect width="520" height="670" fill="url(#bg)"/>
+  <text x="260" y="480" font-size="420" text-anchor="middle" font-family="KaiTi, STKaiti, serif" fill="#facc15" fill-opacity="0.08">金</text>
+  <rect width="520" height="670" fill="url(#glow)"/>
+
+  <!-- 坩埚、金水、金花整体缩小一点、往下挪，3D 卡面上露出的那一条里能看到整个坩埚 -->
+  <g transform="translate(260 335) scale(0.9) translate(-260 -317)">
+
+  <!-- 热气 -->
+  <g fill="none" stroke="#fde68a" stroke-opacity="0.18" stroke-width="3" stroke-linecap="round">
+    <path d="M 226 440 C 216 410, 241 390, 228 360 S 236 310, 226 285"/>
+    <path d="M 386 440 C 396 405, 374 385, 388 352 S 379 305, 392 276"/>
+  </g>
+
+  <!-- 坩埚：往右下倾斜着倒 -->
+  <g transform="translate(196 222) rotate(32)">
+    <path d="M -74 -38 C -72 14, -58 48, -40 56 L 40 56 C 58 48, 72 14, 74 -38 Z" fill="url(#iron)" stroke="#0b0b0f" stroke-width="3"/>
+    <path d="M -72 2 C -40 14, 40 14, 72 2" fill="none" stroke="#6b6f7d" stroke-width="5" stroke-opacity="0.6"/>
+    <ellipse cx="0" cy="-38" rx="74" ry="19" fill="#2c2e37" stroke="#8a8e9c" stroke-width="3"/>
+    <ellipse cx="0" cy="-37" rx="63" ry="13" fill="url(#molten)" filter="url(#bloom)"/>
+    <path d="M -74 -30 C -110 -34, -122 -6, -96 8" fill="none" stroke="#3b3e48" stroke-width="9" stroke-linecap="round"/>
+  </g>
+
+  <!-- 金水流：从坩埚嘴流下来 -->
+  <path d="M 272 232 C 296 238, 306 266, 305 312 C 303 372, 300 418, 298 458 L 316 458 C 318 418, 322 372, 324 312 C 325 260, 308 226, 282 218 Z" fill="url(#molten)" filter="url(#bloom)"/>
+
+  <!-- 落地的金水池和溅起的金花 -->
+  <ellipse cx="306" cy="468" rx="104" ry="22" fill="url(#pool)" filter="url(#bloom)"/>
+  <g fill="url(#molten)" filter="url(#bloom)">
+    <path d="M 250 452 C 240 430, 232 420, 226 404 C 240 414, 252 430, 258 450 Z"/>
+    <path d="M 362 450 C 374 428, 384 418, 394 402 C 380 410, 368 426, 356 448 Z"/>
+    <path d="M 288 448 C 284 428, 282 414, 284 398 C 290 414, 294 430, 296 448 Z"/>
+    <path d="M 332 448 C 336 428, 340 414, 346 400 C 346 416, 342 432, 340 450 Z"/>
+    <circle cx="222" cy="392" r="6"/>
+    <circle cx="398" cy="390" r="7"/>
+    <circle cx="278" cy="386" r="5"/>
+    <circle cx="352" cy="384" r="5"/>
+    <circle cx="198" cy="422" r="4"/>
+    <circle cx="418" cy="420" r="4"/>
+  </g>
+
+  </g>
+
+  <!-- 飞散的火星 -->
+  <g fill="#fde047">
+    <circle cx="150" cy="330" r="2.5" fill-opacity="0.8"/>
+    <circle cx="176" cy="300" r="1.8" fill-opacity="0.6"/>
+    <circle cx="432" cy="350" r="2.5" fill-opacity="0.8"/>
+    <circle cx="456" cy="312" r="1.8" fill-opacity="0.6"/>
+    <circle cx="350" cy="250" r="2.2" fill-opacity="0.7"/>
+    <circle cx="380" cy="214" r="1.6" fill-opacity="0.5"/>
+    <circle cx="120" cy="420" r="2" fill-opacity="0.6"/>
+    <circle cx="470" cy="440" r="2" fill-opacity="0.6"/>
+    <circle cx="240" cy="300" r="1.6" fill-opacity="0.5"/>
+  </g>
+
+  <rect width="520" height="670" fill="url(#vignette)"/>
+</svg>

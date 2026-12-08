@@ -1,0 +1,894 @@
+/* =============================================================================
+   对战页里「一闪而过」和「打完了」的画面（UI 重构 3.4，2026-11-12，docs/UI重构-进度.md）：
+   回合横幅、结算签、胜负匾。材质还是仙山那一套，颜色都从最外层的 CSS 变量取（hud/theme.js 按场景写上去），
+   尺寸用 em（最外层的字号和界面一样，由 hud/layout.js 按窗口大小给）。
+   规矩：一闪而过的播报用裱好的绢（回合横幅、结算签），留在画面上的用黑漆金线板（胜负匾）。
+   这一层和界面（hud.css）分开写，类名也以 hud- 开头；外层是 hud/MomentLayer.jsx 画的 .hud.hud-moment。
+   ============================================================================= */
+
+/* ---------- 最外层：盖在界面上面，不挡鼠标 ---------- */
+
+.hud.hud-moment {
+  /* 回纹：一个方的回字纹，当遮罩用，颜色由底下的背景色给（裱边、匾上的花边都用它） */
+  --hud-fret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M1 11V1H11V9H3.5V3.5H8.5V6.5H6' fill='none' stroke='%23000' stroke-width='1.1'/%3E%3C/svg%3E");
+  /* 进场用的缓出曲线（和界面的 --hud-ease-out 一样，关键帧里要写死）、收场用的缓入曲线 */
+  --hud-moment-in: cubic-bezier(0.16, 1, 0.3, 1);
+  --hud-moment-out: cubic-bezier(0.7, 0, 0.84, 0);
+
+  z-index: 20;
+}
+
+/* =============================================================================
+   回合横幅：画面正中展开的一幅手卷
+   ============================================================================= */
+
+.hud-banner {
+  --hud-banner-time: 2s; /* 展开、停住、合上一共多久 */
+  --hud-banner-rod: 1.1em; /* 轴的粗细 */
+
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: min(44em, calc(100% - 2.6em));
+  height: 11em;
+  transform: translate(-50%, -50%);
+  container-type: inline-size; /* 标题的字号按这幅手卷的宽算（窄屏上回合数长了也放得下） */
+  filter: drop-shadow(0 0.8em 0.9em var(--hud-shadow));
+}
+
+/* 绢面：上下各一条青玉色的裱边（里面一行回纹），裱边里沿一道金线，中间是带横纹的浅绢 */
+.hud-banner__silk {
+  --hud-banner-mount: 1.2em; /* 裱边多高 */
+
+  position: absolute;
+  inset: 0.95em 0; /* 上下留出来的是轴头 */
+  display: grid;
+  place-content: center;
+  padding: var(--hud-banner-mount) 2.4em;
+  color: var(--hud-ink);
+  background:
+    linear-gradient(
+      180deg,
+      var(--hud-jade-deep) 0 var(--hud-banner-mount),
+      var(--hud-gold) var(--hud-banner-mount) calc(var(--hud-banner-mount) + 1px),
+      transparent calc(var(--hud-banner-mount) + 1px) calc(100% - var(--hud-banner-mount) - 1px),
+      var(--hud-gold) calc(100% - var(--hud-banner-mount) - 1px) calc(100% - var(--hud-banner-mount)),
+      var(--hud-jade-deep) calc(100% - var(--hud-banner-mount))
+    ),
+    repeating-linear-gradient(0deg, rgba(40, 70, 58, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #f5f9f2 0%, var(--hud-silk) 55%, var(--hud-silk-shade) 100%);
+  animation: hud-banner-silk var(--hud-banner-time) both;
+}
+
+/* 裱边上的一行回纹 */
+.hud-banner__fret {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0.72em;
+  background: var(--hud-gold);
+  opacity: 0.55;
+  -webkit-mask: var(--hud-fret) left center / auto 100% repeat-x;
+  mask: var(--hud-fret) left center / auto 100% repeat-x;
+}
+
+.hud-banner__fret--top {
+  top: 0.24em;
+}
+
+.hud-banner__fret--bottom {
+  bottom: 0.24em;
+}
+
+/* 绢面上的字：像墨洇开一样由糊变清楚 */
+.hud-banner__ink {
+  display: grid;
+  justify-items: center;
+  gap: 0.42em;
+  animation: hud-banner-ink var(--hud-banner-time) both;
+}
+
+/* 标题：一般 3.4em；字多、手卷窄的时候按手卷的宽缩小（--hud-banner-chars 是标题有几个字） */
+.hud-banner__title {
+  font-family: var(--hud-font-display);
+  font-size: min(3.4em, calc((100cqw - 6.4em) / (var(--hud-banner-chars, 4) * 1.24)));
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em; /* 字距加在每个字后面，开头补一份才是真的居中 */
+  white-space: nowrap;
+}
+
+/* 标题下面一道细金线，正中一粒小菱形 */
+.hud-banner__rule,
+.hud-end__rule {
+  position: relative;
+  width: min(15em, 80%);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--hud-rule, var(--hud-gold-deep)) 16%, var(--hud-rule, var(--hud-gold-deep)) 84%, transparent);
+}
+
+.hud-banner__rule::after,
+.hud-end__rule::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.44em;
+  height: 0.44em;
+  background: var(--hud-rule, var(--hud-gold-deep));
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.hud-banner__sub {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3em;
+  font-family: var(--hud-font-kai);
+  font-size: 1.3em;
+  line-height: 1.3;
+  color: var(--hud-ink-soft);
+  white-space: nowrap;
+}
+
+.hud-banner__dot {
+  align-self: center;
+  width: 0.24em;
+  height: 0.24em;
+  margin: 0 0.2em;
+  border-radius: 50%;
+  background: var(--hud-gold-deep);
+}
+
+.hud-banner__count {
+  min-width: 1.25em;
+  text-align: center;
+  font-family: var(--hud-font-display);
+  font-size: 1.1em;
+  font-weight: 900;
+  color: var(--hud-ink);
+}
+
+/* 两根轴：竖着的黑漆圆杆，上下两头是金轴头；合着的时候并在正中，展开时各往一边走 */
+.hud-banner__rod {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: var(--hud-banner-rod);
+  border-radius: calc(var(--hud-banner-rod) / 2);
+  background: linear-gradient(90deg, #57504a 0%, var(--hud-lacquer) 42%, var(--hud-lacquer-deep) 68%, var(--hud-lacquer-hi) 100%);
+}
+
+.hud-banner__rod::before,
+.hud-banner__rod::after {
+  content: '';
+  position: absolute;
+  right: -0.14em;
+  left: -0.14em;
+  height: 1.05em;
+  border-radius: 0.28em;
+  background: linear-gradient(90deg, var(--hud-gold-hi) 0%, var(--hud-gold) 45%, var(--hud-gold-deep) 100%);
+}
+
+.hud-banner__rod::before {
+  top: -0.1em;
+}
+
+.hud-banner__rod::after {
+  bottom: -0.1em;
+}
+
+.hud-banner__rod--left {
+  animation: hud-banner-rod-left var(--hud-banner-time) both;
+}
+
+.hud-banner__rod--right {
+  animation: hud-banner-rod-right var(--hud-banner-time) both;
+}
+
+/* 绢面从正中往两边露出来，停住，再往正中收回去 */
+@keyframes hud-banner-silk {
+  0% {
+    clip-path: inset(0 50%);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  26% {
+    clip-path: inset(0 0);
+  }
+
+  82% {
+    clip-path: inset(0 0);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+  }
+
+  100% {
+    clip-path: inset(0 50%);
+  }
+}
+
+/* 左边那根轴：从正中偏左走到绢面的左边，最后走回来、淡掉 */
+@keyframes hud-banner-rod-left {
+  0% {
+    left: calc(50% - var(--hud-banner-rod));
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  5% {
+    opacity: 1;
+  }
+
+  26% {
+    left: calc(var(--hud-banner-rod) / -2);
+  }
+
+  82% {
+    left: calc(var(--hud-banner-rod) / -2);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+  }
+
+  100% {
+    left: calc(50% - var(--hud-banner-rod));
+    opacity: 0;
+  }
+}
+
+/* 右边那根轴：从正中偏右走到绢面的右边 */
+@keyframes hud-banner-rod-right {
+  0% {
+    left: 50%;
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  5% {
+    opacity: 1;
+  }
+
+  26% {
+    left: calc(100% - var(--hud-banner-rod) / 2);
+  }
+
+  82% {
+    left: calc(100% - var(--hud-banner-rod) / 2);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+  }
+
+  100% {
+    left: 50%;
+    opacity: 0;
+  }
+}
+
+/* 字：绢面展开到一半才洇出来，合上之前先淡掉 */
+@keyframes hud-banner-ink {
+  0%,
+  9% {
+    opacity: 0;
+    filter: blur(0.5em);
+  }
+
+  30% {
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  80% {
+    opacity: 1;
+    filter: blur(0);
+  }
+
+  92%,
+  100% {
+    opacity: 0;
+    filter: blur(0.2em);
+  }
+}
+
+/* =============================================================================
+   结算签：一回合结算出来，冒出这回合的相生、克制、组合、直接扣血……每条是一张盖了印的小绢签
+   ============================================================================= */
+
+/* 一排签：对手的在画面上半、从上面落下来，我的在下半、从下面升上来；裱边是这一方的颜色 */
+.hud-clash__row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.1em 1.3em;
+  padding: 0 1.2em;
+}
+
+/* 宽屏：只排在左右两栏中间（不压战报、对方的名字牌），一排放不下就折行 */
+.hud-moment.is-wide .hud-clash__row {
+  right: calc(var(--hud-column) + var(--hud-margin) + 0.4em);
+  left: calc(var(--hud-column) + var(--hud-margin) + 0.4em);
+  padding: 0;
+}
+
+.hud-clash__row--them {
+  top: 20%;
+}
+
+.hud-clash__row--me {
+  bottom: 26%;
+}
+
+.hud-verdict {
+  --hud-verdict-mount: var(--hud-me-deep);
+  --hud-verdict-from: 1.6em; /* 从哪边来：正数是从下面升上来 */
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.7em;
+  padding: 0.48em 1.15em 0.52em 0.7em;
+  color: var(--hud-ink);
+  background:
+    repeating-linear-gradient(0deg, rgba(40, 70, 58, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #f5f9f2 0%, var(--hud-silk) 60%, var(--hud-silk-shade) 100%);
+  border-radius: 0.24em;
+  /* 从里到外：绢面边上一道金线、一圈这一方颜色的裱边、裱边外沿一道暗金线，最下面是落在台面上的影子 */
+  box-shadow:
+    inset 0 0 0 1px var(--hud-gold),
+    0 0 0 0.34em var(--hud-verdict-mount),
+    0 0 0 calc(0.34em + 1px) var(--hud-gold-deep),
+    0 0.95em 1.1em -0.1em var(--hud-shadow);
+  animation: hud-verdict 2.2s both;
+  animation-delay: var(--hud-verdict-delay, 0s);
+}
+
+.hud-verdict.is-them,
+.hud-clash__row--them .hud-verdict {
+  --hud-verdict-mount: var(--hud-them-deep);
+  --hud-verdict-from: -1.6em;
+}
+
+/* 印：实心的（白文）是当场生效的，空心的（朱文）是吃了亏的、以后才生效的 */
+.hud-verdict__seal {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 1.72em;
+  height: 1.72em;
+  font-family: var(--hud-font-display);
+  font-size: 1.45em;
+  font-weight: 900;
+  line-height: 1;
+  border-radius: 0.16em;
+  transform: rotate(-4deg);
+  animation: hud-verdict-stamp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--hud-verdict-delay, 0s) + 0.3s);
+}
+
+.hud-verdict__seal--jade {
+  color: #fff;
+  background: var(--hud-jade);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(10, 40, 30, 0.4);
+}
+
+.hud-verdict__seal--cinnabar {
+  color: #fff;
+  background: var(--hud-cinnabar);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(60, 20, 10, 0.4);
+}
+
+.hud-verdict__seal--gold {
+  color: var(--hud-ink);
+  background: linear-gradient(155deg, var(--hud-gold-hi) 0%, var(--hud-gold) 55%, var(--hud-gold-deep) 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5), 0 1px 2px rgba(60, 40, 8, 0.45);
+}
+
+.hud-verdict__seal--jade-line {
+  color: var(--hud-jade-deep);
+  box-shadow: inset 0 0 0 2px var(--hud-jade);
+}
+
+.hud-verdict__seal--cinnabar-line {
+  color: var(--hud-cinnabar-deep);
+  box-shadow: inset 0 0 0 2px var(--hud-cinnabar);
+}
+
+.hud-verdict__title {
+  font-family: var(--hud-font-display);
+  font-size: 1.5em;
+  font-weight: 900;
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.hud-verdict__sub {
+  font-size: 0.95em;
+  line-height: 1.35;
+  color: var(--hud-ink-soft);
+  white-space: nowrap;
+}
+
+/* 几条一样的事件合成一张签：下面那行后面的「×2」 */
+.hud-verdict__count {
+  margin-left: 0.5em;
+  font-family: var(--hud-font-display);
+  font-size: 1.1em;
+  font-weight: 900;
+  color: var(--hud-ink);
+}
+
+/* 组合：画面正中，签大一号，背后两圈金线往外散 */
+.hud-combo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.2em;
+}
+
+.hud-combo .hud-verdict {
+  font-size: 1.25em;
+  --hud-verdict-from: 0em;
+}
+
+.hud-combo__ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 13em;
+  height: 13em;
+  margin: -6.5em 0 0 -6.5em;
+  border: 2px solid var(--hud-gold);
+  border-radius: 50%;
+  animation: hud-combo-ring 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.45s both;
+}
+
+.hud-combo__ring + .hud-combo__ring {
+  border-width: 1px;
+  animation-delay: 0.68s;
+}
+
+/* 一张签：从这一方那边过来、放大一点落定，停一会儿，再顺着原来的方向飘走淡掉 */
+@keyframes hud-verdict {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--hud-verdict-from)) scale(0.9);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  80% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    animation-timing-function: ease-in;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--hud-verdict-from) * -0.45)) scale(1);
+  }
+}
+
+/* 印「啪」地盖下来 */
+@keyframes hud-verdict-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-16deg) scale(2.1);
+  }
+}
+
+@keyframes hud-combo-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.25);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+/* =============================================================================
+   胜负匾：对局结束后挂在画面上面的一块黑漆金字匾
+   ============================================================================= */
+
+.hud.hud-end {
+  z-index: 30;
+  pointer-events: auto; /* 打完了：后面的战场和界面不再接鼠标 */
+}
+
+/* 房间取消：匾后面垫一层暗漆（输了、平局的褪色在组件里按时间做） */
+.hud-end__veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--hud-lacquer-deep) 62%, transparent);
+}
+
+/* 让后面的战场褪色的那层、满屏飘的东西（花瓣、金箔、纸灰、火星）那层、闪一下的那层 */
+.hud-end__dim,
+.hud-end__sky,
+.hud-end__flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud-end__flash {
+  background: var(--hud-cinnabar);
+}
+
+/* 飘着的一小片：大小、颜色、圆角由组件给；--below 从画面底下外面出发，--top 从画面顶上出发 */
+.hud-end__flake {
+  position: absolute;
+}
+
+.hud-end__flake--below {
+  top: 100%;
+}
+
+.hud-end__flake--top {
+  top: 0;
+}
+
+/* 一处礼花：这一层没有大小，位置由组件给；先散开的那一圈金线 */
+.hud-end__burst {
+  position: absolute;
+}
+
+.hud-end__puff {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 1.5px solid var(--hud-gold);
+  border-radius: 50%;
+}
+
+/* 匾放在哪：紧贴着画面顶上、左右居中（把顶上的回合轴盖住，下面留给小人） */
+.hud-end__stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 1em;
+}
+
+.hud-end__drop {
+  position: relative;
+  width: min(36em, 100%);
+  isolation: isolate; /* 垫在匾后面的特效只垫到这一层，不会跑到褪色那一层的后面去 */
+}
+
+/* 以匾的正中为圆心的特效（炸开的金箔）：这一层没有大小，垫在匾的后面 */
+.hud-end__anchor {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* 匾落定的那一下，从匾边上往外散开的一圈线（赢了是金线，后面跟着细一点的第二圈；输了是朱砂色） */
+.hud-end__ring {
+  position: absolute;
+  inset: 0.3em;
+  z-index: -1;
+  border: 2px solid var(--hud-rule);
+  border-radius: 0.9em;
+  opacity: 0;
+  pointer-events: none;
+  animation: hud-end-ring 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--hud-end-land, 0.4s);
+}
+
+.hud-end__ring--late {
+  border-width: 1px;
+  animation-delay: calc(var(--hud-end-land, 0.4s) + 0.16s);
+}
+
+@keyframes hud-end-ring {
+  0% {
+    inset: 0.3em;
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 0.95;
+  }
+
+  100% {
+    inset: -3.6em;
+    border-radius: 2.2em;
+    opacity: 0;
+  }
+}
+
+/* 匾：和界面的黑漆板同一个框（委角、两道金线），放大了用；上下各一行回纹 */
+.hud-end__plaque {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55em;
+  padding: 1em 1.2em 1.05em;
+  text-align: center;
+  border: 1.4em solid transparent;
+  border-image: var(--hud-frame) 14 fill / 1.4em stretch;
+  filter: drop-shadow(0 1.3em 1.5em var(--hud-shadow));
+}
+
+.hud-end__plaque::before,
+.hud-end__plaque::after {
+  content: '';
+  position: absolute;
+  right: 0.4em;
+  left: 0.4em;
+  height: 0.62em;
+  background: var(--hud-gold);
+  opacity: 0.45;
+  -webkit-mask: var(--hud-fret) center / auto 100% repeat-x;
+  mask: var(--hud-fret) center / auto 100% repeat-x;
+}
+
+.hud-end__plaque::before {
+  top: 0;
+}
+
+.hud-end__plaque::after {
+  bottom: 0;
+}
+
+/* 漆面：垫在字后面的一层（两道金线里面那一块），放五行阵和扫过去的光 */
+.hud-end__face {
+  position: absolute;
+  inset: -0.6em;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 0.5em;
+  pointer-events: none;
+}
+
+/* 大字后面淡淡的五行阵（金线的线稿）：以大字为中心，往下渐渐隐掉，不压下面的小字 */
+.hud-end__emblem {
+  position: absolute;
+  top: 4.1em;
+  left: 50%;
+  width: 16em;
+  height: 16em;
+  margin: -8em 0 0 -8em;
+  opacity: 0.26;
+  -webkit-mask: linear-gradient(180deg, #000 0%, #000 50%, transparent 78%);
+  mask: linear-gradient(180deg, #000 0%, #000 50%, transparent 78%);
+}
+
+.hud-end__emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--hud-rule);
+  stroke-width: 0.45;
+}
+
+.hud-end__emblem-node {
+  fill: var(--hud-lacquer);
+}
+
+/* 赢了：五行阵慢慢转 */
+.hud-end--win .hud-end__emblem svg {
+  animation: hud-end-emblem 90s linear infinite;
+}
+
+@keyframes hud-end-emblem {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 漆面上扫过去的一道光（赢了，匾落定的时候扫一次） */
+.hud-end__face.is-glossy::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -30%;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.26), transparent);
+  transform: skewX(-18deg);
+  animation: hud-end-gloss 1.1s cubic-bezier(0.45, 0, 0.3, 1) 0.6s both;
+}
+
+@keyframes hud-end-gloss {
+  from {
+    left: -30%;
+  }
+
+  to {
+    left: 110%;
+  }
+}
+
+/* 匾上的大字：金字（赢）、朱砂字（输）、羊脂玉色（平局）；字是凸起来的，下沿露出一线深一档的颜色，再往下是落在漆面上的影子 */
+.hud-end__title {
+  font-family: var(--hud-font-display);
+  font-size: 5em;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+  white-space: nowrap;
+  color: var(--hud-end-ink, var(--hud-on-lacquer));
+  text-shadow: 0 0.03em 0 var(--hud-end-edge, var(--hud-on-lacquer-soft)), 0 0.09em 0.1em rgba(0, 0, 0, 0.6);
+}
+
+.hud-end--win {
+  --hud-end-ink: var(--hud-gold-hi);
+  --hud-end-edge: var(--hud-gold-deep);
+  --hud-rule: var(--hud-gold);
+}
+
+.hud-end--lose {
+  --hud-end-ink: var(--hud-cinnabar-hi);
+  --hud-end-edge: var(--hud-cinnabar-deep);
+  --hud-rule: var(--hud-cinnabar);
+}
+
+.hud-end--draw {
+  --hud-end-ink: var(--hud-suet);
+  --hud-end-edge: var(--hud-suet-deep);
+  --hud-rule: var(--hud-suet-deep);
+}
+
+.hud-end--cancelled {
+  --hud-rule: var(--hud-gold-deep);
+}
+
+.hud-end--cancelled .hud-end__title {
+  font-size: 3em;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+}
+
+/* 大字下面那道线：字落定以后从正中往两边长出来 */
+.hud-end__rule {
+  width: min(22em, 86%);
+  animation: hud-end-rule 0.7s var(--hud-moment-in) both;
+  animation-delay: var(--hud-end-settle, 0.6s);
+}
+
+@keyframes hud-end-rule {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+/* 结束原因、双方 HP 和按钮：字落定以后浮上来；浮上来之前点不到 */
+.hud-end__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8em;
+  animation: hud-end-foot 0.5s var(--hud-moment-in) both;
+  animation-delay: var(--hud-end-settle, 0.6s);
+}
+
+@keyframes hud-end-foot {
+  from {
+    opacity: 0;
+    transform: translateY(0.9em);
+    visibility: hidden;
+  }
+}
+
+.hud-end__detail {
+  max-width: 30em;
+  font-size: 1.08em;
+  line-height: 1.6;
+  color: var(--hud-on-lacquer);
+}
+
+/* 那行字里的一段（结束原因 / 第几回合 / 双方 HP）：一行放不下就整段换到下一行，不从一段的中间断开
+   （一段比整行还宽时，比如昵称很长，才在段里面折行） */
+.hud-end__fact {
+  display: inline-block;
+}
+
+.hud-end__sep {
+  margin: 0 0.55em;
+  color: var(--hud-gold);
+}
+
+.hud-end__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9em;
+}
+
+/* 选择器多写一层：比界面里「窄屏按钮大一点」那条（.hud.is-compact .hud-button）优先，不看两个样式表谁先谁后 */
+.hud .hud-end__plaque .hud-end__actions .hud-button {
+  min-width: 8.5em;
+  padding: 0.5em 1.5em 0.56em;
+  font-size: 1.05em;
+}
+
+/* 很矮的屏（手机横屏）：匾小一号，给后面的小人多留点地方 */
+@media (max-height: 519px) {
+  .hud-end__plaque {
+    gap: 0.4em;
+    padding: 0.7em 1em 0.8em;
+    border-width: 1.1em;
+    border-image-width: 1.1em;
+  }
+
+  .hud-end__face {
+    inset: -0.4em;
+  }
+
+  .hud-end__emblem {
+    top: 2.7em;
+    width: 11em;
+    height: 11em;
+    margin: -5.5em 0 0 -5.5em;
+  }
+
+  .hud-end__title {
+    font-size: 3.2em;
+  }
+
+  .hud-end--cancelled .hud-end__title {
+    font-size: 2.2em;
+  }
+
+  .hud-end__foot {
+    gap: 0.55em;
+  }
+}
+
+/* ---------- 不想看动画的人：横幅和结算签不展开、不飞，原地淡入淡出（还是那么长时间，看得到字） ---------- */
+
+@keyframes hud-moment-fade {
+  0% {
+    opacity: 0;
+  }
+
+  12%,
+  84% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud .hud-banner__silk,
+  .hud .hud-banner__rod,
+  .hud .hud-banner__ink,
+  .hud .hud-verdict {
+    animation-name: hud-moment-fade !important;
+    animation-duration: 2s !important;
+  }
+
+  .hud .hud-banner__rod--left {
+    left: calc(var(--hud-banner-rod) / -2);
+  }
+
+  .hud .hud-banner__rod--right {
+    left: calc(100% - var(--hud-banner-rod) / 2);
+  }
+}

@@ -1,0 +1,190 @@
+/* 仙山灵伴审核页。深青衬色用于观察模型剪影，角色标签和控制面板置于模型轮廓以外。 */
+:root {
+  color-scheme: dark;
+  font-family: "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  color: #f4efe0;
+  background: #102425;
+  --gold: #dec898;
+  --line: #70827a66;
+  --serif: "Source Han Serif SC", "Songti SC", "STZhongsong", SimSun, serif;
+}
+
+* { box-sizing: border-box; }
+body { min-width: 285px; min-height: 100vh; margin: 0; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 2px solid #f8e2a7;
+  outline-offset: 3px;
+}
+
+.chibi-review {
+  width: min(1540px, 100%);
+  margin: 0 auto;
+  padding: clamp(16px, 4vh, 48px) clamp(14px, 4vw, 64px) 26px;
+}
+
+.chibi-header, .chibi-tabs, .chibi-actions, .chibi-action-list, .chibi-camera {
+  display: flex;
+  align-items: center;
+}
+
+.chibi-header {
+  justify-content: space-between;
+  padding-bottom: clamp(10px, 2vh, 24px);
+  border-bottom: 1px solid var(--line);
+}
+
+.chibi-header h1 {
+  margin: 0;
+  color: #f0e9d6;
+  font: 500 clamp(30px, 4.4vw, 57px)/1.2 var(--serif);
+  letter-spacing: 0.1em;
+}
+
+.chibi-header a {
+  color: var(--gold);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.chibi-header a span {
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 17px;
+}
+
+.chibi-tabs { gap: 6px; margin: 12px 0; }
+
+.chibi-tabs button, .chibi-actions button, .chibi-camera button {
+  padding: 7px 15px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: #c0c9bb;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.chibi-tabs button:hover, .chibi-actions button:hover, .chibi-camera button:hover {
+  color: white;
+  background: #354b46;
+}
+
+.chibi-tabs button[aria-pressed="true"] {
+  border-color: #ad9871;
+  background: #e6d8b9;
+  color: #21352f;
+}
+
+.chibi-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(305px, 51vh, 625px);
+  border: 1px solid #73827877;
+  border-radius: 3px;
+  background: #223837;
+}
+
+.chibi-canvas, .chibi-papers, .chibi-hitgrid {
+  position: absolute;
+  inset: 0;
+}
+
+.chibi-papers, .chibi-hitgrid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+}
+
+.chibi-papers { gap: 1px; background: #7e867066; }
+.chibi-papers > div {
+  --light: #4c6257;
+  --shade: #223934;
+  background:
+    radial-gradient(ellipse at 48% 28%, var(--light) 0%, transparent 72%),
+    linear-gradient(158deg, var(--shade), #142c30 90%);
+}
+.chibi-papers [data-kind="ember"] { --light: #70614d; --shade: #403d32; }
+.chibi-papers [data-kind="bubble"] { --light: #537777; --shade: #304d54; }
+.chibi-papers [data-kind="pebble"] { --light: #687661; --shade: #3b4d42; }
+.chibi-papers [data-kind="starfox"] { --light: #676277; --shade: #3d4051; }
+
+.chibi-stage[data-focus="true"] .chibi-canvas {
+  cursor: grab;
+  touch-action: pan-y;
+}
+.chibi-stage[data-focus="true"] .chibi-canvas:active { cursor: grabbing; }
+
+.chibi-hitgrid button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: clamp(10px, 1.5vw, 22px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: 500 clamp(19px, 2.1vw, 28px)/1.2 var(--serif);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 3px #112729;
+}
+
+.chibi-hitgrid button:hover, .chibi-hitgrid button:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--gold);
+  outline-offset: -4px;
+}
+.chibi-expand { color: #cfc8ad; font: 18px/1 sans-serif; }
+.chibi-name {
+  position: absolute;
+  bottom: 16px;
+  left: 20px;
+  margin: 0;
+  font: 500 clamp(22px, 3vw, 32px)/1.2 var(--serif);
+  pointer-events: none;
+}
+
+.chibi-camera, .chibi-actions {
+  gap: 14px;
+  flex-wrap: wrap;
+  min-height: 54px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.chibi-camera label { display: flex; align-items: center; gap: 8px; color: #c5cfc3; font-size: 13px; }
+.chibi-camera input { width: clamp(76px, 13vw, 176px); accent-color: #d0ba8c; }
+.chibi-camera button { padding: 5px 11px; border-color: var(--line); }
+.chibi-directions { display: flex; gap: 4px; }
+.chibi-directions button[aria-pressed="true"] { border-color: #b9a47a; color: #f6e2ad; background: #354a41; }
+.chibi-actions h2 { margin: 0 5px 0 0; font: 500 19px/1.2 var(--serif); }
+.chibi-action-list { flex-wrap: wrap; gap: 3px; }
+.chibi-actions button { padding: 7px 12px; }
+.chibi-actions button[aria-pressed="true"] {
+  border-color: #b9a47a;
+  color: #f6e2ad;
+  background: #354a41;
+}
+.chibi-actions .chibi-repeat { margin-left: auto; color: var(--gold); }
+
+@media (max-width: 740px) {
+  .chibi-header h1 { font-size: 33px; }
+  .chibi-stage { height: clamp(348px, 56vh, 630px); }
+  .chibi-stage[data-focus="true"] { height: clamp(295px, 47vh, 490px); }
+  .chibi-tabs { gap: 2px; }
+  .chibi-tabs button { padding: 7px 10px; font-size: 13px; }
+  .chibi-hitgrid button { padding: 10px 12px; }
+  .chibi-actions { column-gap: 8px; row-gap: 9px; }
+  .chibi-actions h2 { font-size: 16px; }
+  .chibi-actions button { padding: 6px 9px; font-size: 13px; }
+  .chibi-camera { gap: 9px; }
+}
+
+@media (max-width: 420px) {
+  .chibi-actions { display: grid; grid-template-columns: 1fr auto; }
+  .chibi-actions h2 { grid-area: 1 / 1; }
+  .chibi-actions .chibi-repeat { grid-area: 1 / 2; }
+  .chibi-action-list { grid-column: 1 / -1; gap: 1px; }
+  .chibi-action-list button { flex: 1 0 auto; padding-inline: 5px; }
+}

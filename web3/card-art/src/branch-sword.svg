@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="670" viewBox="0 0 520 670">
+  <!-- 枝叶剑（木）：树枝化成的剑，剑身是一片长叶，护手是两片叶子，剑柄缠着藤，四周飞着叶子。
+       主体画在中间一段：3D 卡面只露出大约第 175 ~ 495 行（基础卡牌第 2 步，11-04） -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c2716"/>
+      <stop offset="0.6" stop-color="#07170d"/>
+      <stop offset="1" stop-color="#030a05"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.55">
+      <stop offset="0" stop-color="#4ade80" stop-opacity="0.42"/>
+      <stop offset="0.5" stop-color="#22c55e" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#166534"/>
+      <stop offset="0.45" stop-color="#4ade80"/>
+      <stop offset="0.55" stop-color="#d9fbe5"/>
+      <stop offset="1" stop-color="#15803d"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#86efac"/>
+      <stop offset="1" stop-color="#16a34a"/>
+    </linearGradient>
+    <linearGradient id="bark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3f2410"/>
+      <stop offset="0.5" stop-color="#8b5a2b"/>
+      <stop offset="1" stop-color="#3f2410"/>
+    </linearGradient>
+    <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.65"/>
+    </radialGradient>
+    <path id="leafShape" d="M 0 0 C 10 -14, 30 -16, 44 0 C 30 16, 10 14, 0 0 Z"/>
+  </defs>
+
+  <!-- 底色、属性水印、绿光 -->
+  <rect width="520" height="670" fill="url(#bg)"/>
+  <text x="260" y="480" font-size="420" text-anchor="middle" font-family="KaiTi, STKaiti, serif" fill="#4ade80" fill-opacity="0.08">木</text>
+  <rect width="520" height="670" fill="url(#glow)"/>
+
+  <!-- 刺出去的风痕 -->
+  <g fill="none" stroke="#86efac" stroke-width="3" stroke-linecap="round">
+    <path d="M 84 440 C 170 312, 300 228, 446 196" stroke-opacity="0.22"/>
+    <path d="M 112 480 C 204 350, 334 268, 458 240" stroke-opacity="0.13"/>
+  </g>
+
+  <!-- 剑：往右上斜着刺（剑尖在第 180 行左右，3D 卡面上不会被切掉） -->
+  <g transform="translate(262 342) rotate(42)">
+    <path d="M 0 -215 C 12 -175, 17 -100, 16 36 L -16 36 C -17 -100, -12 -175, 0 -215 Z" fill="url(#blade)" stroke="#0f3d20" stroke-width="2" filter="url(#bloom)"/>
+    <path d="M 0 -200 L 0 34" stroke="#14532d" stroke-width="2.5" stroke-opacity="0.7"/>
+    <g stroke="#14532d" stroke-width="1.6" stroke-opacity="0.55" fill="none">
+      <path d="M 0 -150 L 8 -165"/>
+      <path d="M 0 -150 L -8 -165"/>
+      <path d="M 0 -105 L 10 -122"/>
+      <path d="M 0 -105 L -10 -122"/>
+      <path d="M 0 -60 L 12 -78"/>
+      <path d="M 0 -60 L -12 -78"/>
+      <path d="M 0 -15 L 13 -33"/>
+      <path d="M 0 -15 L -13 -33"/>
+    </g>
+
+    <!-- 护手：两片叶子 -->
+    <path d="M 0 40 C -24 18, -74 14, -104 38 C -74 62, -26 62, 0 40 Z" fill="url(#leaf)" stroke="#14532d" stroke-width="2"/>
+    <path d="M 0 40 C 24 18, 74 14, 104 38 C 74 62, 26 62, 0 40 Z" fill="url(#leaf)" stroke="#14532d" stroke-width="2"/>
+    <path d="M -4 40 L -96 38 M 4 40 L 96 38" stroke="#14532d" stroke-width="1.5" stroke-opacity="0.6"/>
+
+    <!-- 剑柄：一截树枝缠着藤，末端是一个树结冒出新芽 -->
+    <rect x="-11" y="46" width="22" height="116" rx="9" fill="url(#bark)" stroke="#2a1608" stroke-width="2"/>
+    <g fill="none" stroke="#65a30d" stroke-width="4" stroke-linecap="round">
+      <path d="M -11 60 C 0 68, 6 74, 11 82"/>
+      <path d="M -11 90 C 0 98, 6 104, 11 112"/>
+      <path d="M -11 120 C 0 128, 6 134, 11 142"/>
+    </g>
+    <circle cx="0" cy="172" r="17" fill="#6b4220" stroke="#2a1608" stroke-width="2"/>
+    <path d="M 0 189 C 6 200, 18 206, 30 204 C 22 196, 10 192, 0 189 Z" fill="url(#leaf)"/>
+  </g>
+
+  <!-- 飞着的叶子 -->
+  <g fill="url(#leaf)" stroke="#14532d" stroke-width="1">
+    <use href="#leafShape" transform="translate(116 256) rotate(-30) scale(0.8)"/>
+    <use href="#leafShape" transform="translate(404 424) rotate(160) scale(0.9)"/>
+    <use href="#leafShape" transform="translate(150 470) rotate(20) scale(0.6)"/>
+    <use href="#leafShape" transform="translate(430 296) rotate(-70) scale(0.55)"/>
+    <use href="#leafShape" transform="translate(318 188) rotate(40) scale(0.5)"/>
+    <use href="#leafShape" transform="translate(76 380) rotate(-110) scale(0.45)"/>
+    <use href="#leafShape" transform="translate(220 200) rotate(200) scale(0.4)"/>
+  </g>
+
+  <!-- 绿色的光点 -->
+  <g fill="#bbf7d0">
+    <circle cx="190" cy="300" r="2" fill-opacity="0.7"/>
+    <circle cx="350" cy="380" r="2.4" fill-opacity="0.7"/>
+    <circle cx="440" cy="360" r="1.8" fill-opacity="0.5"/>
+    <circle cx="96" cy="300" r="1.8" fill-opacity="0.5"/>
+    <circle cx="300" cy="460" r="2" fill-opacity="0.6"/>
+    <circle cx="470" cy="220" r="1.6" fill-opacity="0.5"/>
+  </g>
+
+  <rect width="520" height="670" fill="url(#vignette)"/>
+</svg>

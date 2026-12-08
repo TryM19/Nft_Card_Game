@@ -1,0 +1,51 @@
+# Local credentials and service data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite*
+*.db
+/ipfs-data/
+/.local-game/
+/asset-server/data/
+/asset-server/uploads/
+.tmp-*/
+
+# Dependencies, generated output and local tooling
+node_modules/
+dist/
+dist-ssr/
+coverage/
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db
+.claude/
+.codex/
+.impeccable/
+.idea/
+/.agents/
+/.github-verify*/
+/.release-*/
+/backup/
+/CRM流程图/
+/新建 文本文档.txt
+
+# Historical operator notes, captures and source art stay in the local archive.
+/docs/*
+!/docs/github.md
+!/docs/deployment.md
+/art-src/*
+!/art-src/card-*-v1.png
+!/art-src/card-windows/
+!/art-src/companions/
+/art-src/companions/archive-*/
+!/art-src/skill-cg/
+/art-src/skill-cg/**/review/
+
+# Public deployment addresses are used by the contract management scripts.
+/web3/ignition/deployments/*/*
+!/web3/ignition/deployments/*/deployed_addresses.json

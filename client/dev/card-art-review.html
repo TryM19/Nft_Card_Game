@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>卡牌插画集中审核</title>
+    <style>
+      :root {
+        font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+        color: #f3e7cf;
+        background: #151c1d;
+        --muted: #c9bda5;
+        --line: #615843;
+        --gold: #c9a24a;
+        --lacquer: linear-gradient(#312d2a, #1c1a1a 47%, #191717);
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 280px; line-height: 1.5; }
+      main { max-width: 1216px; margin: auto; padding: 30px clamp(16px, 4vw, 44px) 42px; }
+      header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+      h1, h2 { font-family: 'Noto Serif SC', 'Songti SC', SimSun, serif; line-height: 1.3; }
+      h1, h2, figure { margin: 0; }
+      h1 { font-size: clamp(25px, 3vw, 36px); }
+      h2 { margin-bottom: 12px; font-size: 22px; }
+      p, figcaption { color: var(--muted); }
+      header p { margin: 8px 0 0; }
+      a { color: #f0d398; }
+      a:hover { color: #fff; }
+      a:focus-visible { outline: 3px solid #9dd8c0; outline-offset: 3px; }
+      .review-board-link { padding-block: 7px; text-underline-offset: 4px; }
+      article { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+      .review-comparison { display: grid; grid-template-columns: minmax(75px, 0.4fr) repeat(2, minmax(0, 1fr)); gap: 20px; }
+      figcaption { margin-bottom: 6px; font-size: 14px; }
+      .review-portrait, .review-crop {
+        position: relative;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: var(--lacquer);
+      }
+
+      /* 两扇窗在所有屏幕保持完全相同的比例；竖图保留上下全幅。 */
+      .review-portrait { aspect-ratio: 3 / 4; }
+      .review-portrait img, .review-crop img {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .review-portrait img { object-fit: contain; }
+      .review-crop img { object-fit: cover; object-position: center; }
+      .review-placeholder { padding: 8px; color: var(--muted); text-align: center; }
+      .review-window { container-type: inline-size; }
+      .review-crop {
+        --top-x: calc(100% * 92 / 348);
+        --top-y: calc(100% * 92 / 212);
+        --bottom-x: calc(100% * 10 / 348);
+        --bottom-y: calc(100% * 10 / 212);
+        aspect-ratio: 348 / 212;
+        /* 与 cardTexture 的 roundRect([92,92,10,10]) 一致，横纵两轴分别按窗宽和窗高换算。 */
+        border-radius: var(--top-x) var(--top-x) var(--bottom-x) var(--bottom-x) /
+          var(--top-y) var(--top-y) var(--bottom-y) var(--bottom-y);
+      }
+
+      .review-crop::after {
+        position: absolute;
+        inset: 0;
+        content: '';
+        pointer-events: none;
+        border: calc(2.5 * 100cqw / 348) solid var(--gold);
+        border-radius: inherit;
+      }
+
+      @media (max-width: 680px) {
+        .review-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .review-source { grid-column: 1 / -1; width: min(32%, 105px); }
+      }
+
+      @media (max-width: 440px) {
+        .review-comparison { grid-template-columns: minmax(0, 1fr); }
+        .review-source { width: 86px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./card-art-review.jsx"></script>
+  </body>
+</html>

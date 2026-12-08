@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="670" viewBox="0 0 520 670">
+  <!-- 星火（火）：三层往上窜的火（外红、中橙、里黄），火心是一颗闪着光的五角星，四周飘着星星一样的火星。
+       主体画在中间一段：3D 卡面只露出大约第 175 ~ 495 行（基础卡牌第 2 步，11-04） -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#36090b"/>
+      <stop offset="0.6" stop-color="#1a0405"/>
+      <stop offset="1" stop-color="#0a0202"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.56" r="0.55">
+      <stop offset="0" stop-color="#f87171" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#f97316" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="outer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fca5a5"/>
+      <stop offset="0.35" stop-color="#ef4444"/>
+      <stop offset="1" stop-color="#991b1b"/>
+    </linearGradient>
+    <linearGradient id="middle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fed7aa"/>
+      <stop offset="0.4" stop-color="#fb923c"/>
+      <stop offset="1" stop-color="#ea580c"/>
+    </linearGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffbeb"/>
+      <stop offset="0.5" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+    <radialGradient id="star" cx="0.5" cy="0.55" r="0.55">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#fffbeb"/>
+      <stop offset="1" stop-color="#fde68a"/>
+    </radialGradient>
+    <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="haze" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.65"/>
+    </radialGradient>
+    <!-- 火的形状：底下圆，往上分成五条火舌（中间最高）；三层火都用它，按底部中点缩小 -->
+    <path id="flameShape" d="M 260 470 C 190 470, 140 430, 140 370 C 140 330, 158 305, 166 270 C 176 290, 186 300, 196 304 C 192 262, 206 232, 222 206 C 228 236, 236 252, 246 258 C 244 220, 250 190, 260 158 C 270 190, 276 220, 274 258 C 284 252, 292 236, 298 206 C 314 232, 328 262, 324 304 C 334 300, 344 290, 354 270 C 362 305, 380 330, 380 370 C 380 430, 330 470, 260 470 Z"/>
+    <path id="spark" d="M 0 -9 L 2.2 -2.2 L 9 0 L 2.2 2.2 L 0 9 L -2.2 2.2 L -9 0 L -2.2 -2.2 Z"/>
+  </defs>
+
+  <!-- 底色、属性水印、红光 -->
+  <rect width="520" height="670" fill="url(#bg)"/>
+  <text x="260" y="480" font-size="420" text-anchor="middle" font-family="KaiTi, STKaiti, serif" fill="#f87171" fill-opacity="0.08">火</text>
+  <rect width="520" height="670" fill="url(#glow)"/>
+
+  <!-- 火和星整体往下挪一点，火尖在 3D 卡面露出的那一条里 -->
+  <g transform="translate(0 14)">
+
+  <!-- 三层火 -->
+  <use href="#flameShape" fill="url(#outer)" filter="url(#bloom)"/>
+  <use href="#flameShape" fill="url(#middle)" transform="translate(260 470) scale(0.76) translate(-260 -470)"/>
+  <use href="#flameShape" fill="url(#inner)" transform="translate(260 470) scale(0.5) translate(-260 -470)" filter="url(#haze)"/>
+
+  <!-- 火心的星：先是十字的星芒，再是五角星 -->
+  <path d="M 260 262 L 265 369 L 372 375 L 265 381 L 260 488 L 255 381 L 148 375 L 255 369 Z" fill="#fffbeb" fill-opacity="0.55" filter="url(#haze)"/>
+  <polygon points="260,313 274.7,354.8 319,355.8 283.8,382.7 296.4,425.2 260,400 223.6,425.2 236.2,382.7 201,355.8 245.3,354.8" fill="url(#star)" stroke="#fff7ed" stroke-width="1.5" stroke-linejoin="round" filter="url(#bloom)"/>
+
+  </g>
+
+  <!-- 星星一样的火星、往上飘的火点 -->
+  <g fill="#fde68a">
+    <use href="#spark" transform="translate(104 262) scale(1.1)" fill-opacity="0.85"/>
+    <use href="#spark" transform="translate(420 236) scale(0.9)" fill-opacity="0.8"/>
+    <use href="#spark" transform="translate(440 400) scale(0.7)" fill-opacity="0.7"/>
+    <use href="#spark" transform="translate(84 420) scale(0.6)" fill-opacity="0.6"/>
+    <use href="#spark" transform="translate(372 170) scale(0.55)" fill-opacity="0.6"/>
+    <use href="#spark" transform="translate(150 186) scale(0.55)" fill-opacity="0.6"/>
+    <use href="#spark" transform="translate(468 320) scale(0.45)" fill-opacity="0.5"/>
+  </g>
+  <g fill="#fb923c">
+    <circle cx="222" cy="186" r="2.6" fill-opacity="0.8"/>
+    <circle cx="300" cy="184" r="2.2" fill-opacity="0.7"/>
+    <circle cx="262" cy="138" r="2" fill-opacity="0.6"/>
+    <circle cx="176" cy="246" r="2" fill-opacity="0.6"/>
+    <circle cx="348" cy="246" r="2.2" fill-opacity="0.6"/>
+    <circle cx="124" cy="340" r="1.8" fill-opacity="0.5"/>
+    <circle cx="400" cy="336" r="1.8" fill-opacity="0.5"/>
+  </g>
+
+  <rect width="520" height="670" fill="url(#vignette)"/>
+</svg>

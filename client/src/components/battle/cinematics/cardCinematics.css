@@ -1,0 +1,191 @@
+/* 出牌卷首使用原画和当张法术的颜色，只让略过按钮参与鼠标拾取。 */
+.card-cinema {
+  pointer-events: none;
+  position: absolute;
+  z-index: 24;
+  top: clamp(118px, 26vh, 210px);
+  left: clamp(48px, 5vw, 84px);
+  width: clamp(194px, 21vw, 308px);
+  color: #fff2d2;
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+.card-cinema__scroll {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 108px;
+  border-block: 1px solid var(--cast-light);
+  border-left: 3px solid var(--cast-color);
+  background: linear-gradient(112deg, #14191b 6%, var(--cast-ink) 85%);
+  box-shadow: 0 5px 21px #101a1b70;
+  animation: cast-scroll var(--cast-time) both;
+}
+
+.card-cinema::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 50%, transparent 41%, #12242b24 77%, #111a222e 100%);
+}
+
+.card-cinema__painting,
+.card-cinema__painting > div,
+.card-cinema__painting img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.card-cinema__painting {
+  z-index: -1;
+  left: 31%;
+  width: 69%;
+  mask-image: linear-gradient(90deg, transparent, #000 34%);
+  animation: cast-ink var(--cast-time) ease-out both;
+}
+
+.card-cinema__painting img {
+  object-fit: cover;
+  object-position: 50% 42%;
+}
+
+.card-cinema__words {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding: 12px 15px 16px;
+  text-shadow: 0 1px 4px #101819;
+}
+
+.card-cinema__words small,
+.card-cinema__words > span {
+  color: var(--cast-light);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+.card-cinema__words small span {
+  margin-left: 3px;
+  letter-spacing: 0.05em;
+}
+
+.card-cinema__words strong {
+  font-size: clamp(25px, 2.5vw, 35px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.12;
+}
+
+.card-cinema__skip {
+  pointer-events: auto;
+  position: absolute;
+  bottom: 4px;
+  right: 5px;
+  padding: 3px 8px;
+  border: 1px solid #e2ce9e84;
+  border-radius: 2px;
+  background: #172023df;
+  color: #fff0ce;
+  font-size: 11px;
+}
+
+.card-cinema__skip:focus-visible {
+  outline: 2px solid white;
+}
+
+@keyframes cast-scroll {
+  0% { opacity: 0.2; transform: translateX(-8%); }
+  14%, 86% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+
+@keyframes cast-ink {
+  from { transform: scale(1.10) translateX(2%); }
+  to { transform: scale(1.01); }
+}
+
+.card-cinema__scroll.is-still,
+.card-cinema__scroll.is-still .card-cinema__painting {
+  animation: none;
+}
+
+@media (max-width: 700px) {
+  .card-cinema { top: clamp(116px, 22vh, 174px); left: 9px; width: 156px; }
+  .card-cinema__scroll { min-height: 75px; }
+  .card-cinema__words { gap: 2px; padding: 6px 9px 10px; }
+  .card-cinema__words strong { font-size: 22px; }
+  .card-cinema__words small, .card-cinema__words > span { font-size: 10px; }
+}
+
+@media (max-height: 520px) {
+  .card-cinema { top: 68px; left: 10px; width: 155px; }
+  .card-cinema__scroll { min-height: 62px; }
+  .card-cinema__words { gap: 1px; padding: 4px 7px 6px; }
+  .card-cinema__words strong { font-size: 21px; }
+}
+
+/* 技能本体在场内绘制。文字跟随释放牌和接受对象，所有区域均能穿透点击。 */
+.board-skill {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+}
+.board-skill__tags { visibility: hidden; }
+.board-skill[data-bound="true"] .board-skill__tags { visibility: visible; }
+.board-skill__tag {
+  position: absolute;
+  max-width: 140px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: #fff1d6;
+  background: #192222e8;
+  box-shadow: 0 1px 4px #101a1e52;
+  font-size: clamp(10px, .86vw, 12px);
+  line-height: 1.35;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.board-skill__source {
+  left: var(--sx); top: var(--sy);
+  transform: translate(-50%, 0);
+  border-top: 2px solid var(--skill-ink);
+}
+.board-skill__target {
+  left: var(--tx); top: var(--ty);
+  transform: translate(-50%, -100%);
+  border-bottom: 2px solid var(--skill-ink);
+}
+.board-skill__spoken {
+  position: absolute;
+  width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%);
+}
+.board-skill__controls {
+  position: absolute;
+  left: 50%; top: 17%;
+  transform: translateX(-50%);
+  display: flex; gap: 4px;
+}
+.board-skill__controls button {
+  pointer-events: auto;
+  padding: 3px 8px;
+  background: #1e2726ec; color: #f3e7cb;
+  border: 1px solid #a5936f9c; border-radius: 3px;
+  font-size: 11px; line-height: 1.5;
+}
+.board-skill__controls button:focus-visible { outline: 2px solid white; }
+@media (max-width: 760px) {
+  .board-skill__controls {
+    left: max(8px, env(safe-area-inset-left));
+    transform: none;
+  }
+}
+@media (max-height: 520px) {
+  .board-skill__controls { top: auto; bottom: 6px; left: 8px; transform: none; }
+}

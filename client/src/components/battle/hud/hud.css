@@ -1,0 +1,2205 @@
+/* =============================================================================
+   对战页界面的样式（UI 重构 3.2，2026-11-10，docs/UI重构-进度.md）
+   仙山那一版的材质：羊脂玉、黑漆、细金线、绢、朱砂。颜色不写死，都从最外层的 CSS 变量取
+   （hud/theme.js 按场景写上去），换场景只换变量；部件的形状两个场景共用。
+   尺寸都用 em：最外层的字号由 hud/layout.js 按窗口大小给（13.5 ~ 17 像素），窗口大界面跟着大。
+   类名都以 hud- 开头，不和别的页面的 Tailwind 类冲突。
+   ============================================================================= */
+
+/* ---------- 最外层 ---------- */
+
+.hud {
+  /* 字体：标题和数字用宋体一路的（思源宋体 / 系统自带的 Noto Serif SC），小字用黑体，都是系统里有的，不下载 */
+  --hud-font-display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STZhongsong', 'SimSun', serif;
+  --hud-font-kai: 'STKaiti', 'KaiTi', 'Kaiti SC', serif;
+  --hud-font-text: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+
+  /* 动起来的东西都用同一条缓出曲线；影子是带一点青的深色（落在云海和石台上） */
+  --hud-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --hud-shadow: rgba(18, 28, 34, 0.5);
+  --hud-hairline: linear-gradient(90deg, transparent, var(--hud-gold) 12%, var(--hud-gold) 88%, transparent);
+
+  /* 黑漆板的框：四个角往里收的委角、外面一道暗金线、里面一道细金线，用九宫格拉伸（border-image）。
+     图里的颜色写死是仙山的黑漆和金；做客栈时（3.5）在 .hud[data-scene='kezhan'] 里换成木框 */
+  --hud-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2337322F'/%3E%3Cstop offset='.3' stop-color='%231C1A1A'/%3E%3Cstop offset='1' stop-color='%23121111'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .5H41A6.5 6.5 0 0 0 47.5 7V41A6.5 6.5 0 0 0 41 47.5H7A6.5 6.5 0 0 0 .5 41V7A6.5 6.5 0 0 0 7 .5Z' fill='url(%23g)' stroke='%238C6B25'/%3E%3Cpath d='M9.665 3H38.335A9.5 9.5 0 0 0 45 9.665V38.335A9.5 9.5 0 0 0 38.335 45H9.665A9.5 9.5 0 0 0 3 38.335V9.665A9.5 9.5 0 0 0 9.665 3Z' fill='none' stroke='%23C9A24A' stroke-opacity='.7' stroke-width='.8'/%3E%3C/svg%3E");
+  /* 同一个形状，里面是青玉（开着的挂牌、窄屏的主按钮用） */
+  --hud-frame-jade: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2358A896'/%3E%3Cstop offset='.35' stop-color='%233E8E7E'/%3E%3Cstop offset='1' stop-color='%231F5A4E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .5H41A6.5 6.5 0 0 0 47.5 7V41A6.5 6.5 0 0 0 41 47.5H7A6.5 6.5 0 0 0 .5 41V7A6.5 6.5 0 0 0 7 .5Z' fill='url(%23g)' stroke='%238C6B25'/%3E%3Cpath d='M9.665 3H38.335A9.5 9.5 0 0 0 45 9.665V38.335A9.5 9.5 0 0 0 38.335 45H9.665A9.5 9.5 0 0 0 3 38.335V9.665A9.5 9.5 0 0 0 9.665 3Z' fill='none' stroke='%23EBD08C' stroke-opacity='.8' stroke-width='.8'/%3E%3C/svg%3E");
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none; /* 界面空着的地方不挡 3D 战场的鼠标；要接鼠标的部件自己打开 */
+  font-family: var(--hud-font-text);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.5;
+  color: var(--hud-on-lacquer);
+  -webkit-font-smoothing: antialiased;
+}
+
+.hud button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.hud button:disabled {
+  cursor: not-allowed;
+}
+
+.hud :focus-visible {
+  outline: 2px solid var(--hud-gold-hi);
+  outline-offset: 2px;
+}
+
+.hud ::selection {
+  color: #fff;
+  background: var(--hud-jade);
+}
+
+/* 能滚动的地方：细细一条暗金色的滚动条 */
+.hud-scroller {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hud-gold-deep) transparent;
+}
+
+.hud-scroller::-webkit-scrollbar {
+  width: 6px;
+}
+
+.hud-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hud-scroller::-webkit-scrollbar-thumb {
+  background: var(--hud-gold-deep);
+  border-radius: 3px;
+}
+
+.hud-icon {
+  display: block;
+  flex: none;
+}
+
+/* ---------- 三大块的位置（宽屏）：左边一栏、右边一栏、顶上正中的回合轴 ---------- */
+
+.hud-left,
+.hud-right {
+  position: absolute;
+  top: 1.1em;
+  width: var(--hud-column);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9em;
+}
+
+.hud-left {
+  left: var(--hud-margin);
+  bottom: 15em; /* 左下角留给放大的卡牌说明 */
+  align-items: flex-start;
+}
+
+.hud-right {
+  right: var(--hud-margin);
+  bottom: var(--hud-margin);
+  align-items: flex-end;
+}
+
+.hud.is-wide > .hud-scroll {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* 左边：挂牌和开着的那一页 */
+.hud-left__tools {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7em;
+}
+
+.hud-rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+  pointer-events: auto;
+}
+
+.hud-left__pane {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+  display: flex;
+}
+
+.hud-left__pane > .hud-board {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+  pointer-events: auto;
+  animation: hud-pane-in 0.4s var(--hud-ease-out);
+}
+
+/* 右边：出牌面板从主按钮那一排往上长 */
+.hud-right__desk {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.6em;
+}
+
+.hud-right__desk > * {
+  flex: none;
+  pointer-events: auto;
+}
+
+.hud-right__desk > .hud-contract {
+  flex: 0 1 auto;
+  min-height: 0;
+  animation: hud-pane-in 0.4s var(--hud-ease-out);
+}
+
+@keyframes hud-pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.8em);
+  }
+}
+
+/* ---------- 血量玉璧和名字牌 ---------- */
+
+.hud-plaque {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.hud-plaque--me {
+  --hud-side: var(--hud-me);
+  --hud-side-hi: var(--hud-me-hi);
+  --hud-side-deep: var(--hud-me-deep);
+  align-items: flex-start;
+}
+
+.hud-plaque--them {
+  --hud-side: var(--hud-them);
+  --hud-side-hi: var(--hud-them-hi);
+  --hud-side-deep: var(--hud-them-deep);
+  align-items: flex-end;
+}
+
+.hud-plaque__body {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.hud-plaque--them .hud-plaque__body {
+  flex-direction: row-reverse;
+}
+
+.hud-bi {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 8.2em;
+  height: 8.2em;
+  filter: drop-shadow(0 0.45em 0.5em var(--hud-shadow));
+}
+
+.hud-bi__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hud-bi__groove {
+  stroke: var(--hud-lacquer);
+}
+
+/* 拖尾慢半拍才缩回去，看得出刚掉了多少；玉环自己很快缩到位 */
+.hud-bi__trail {
+  stroke: var(--hud-suet);
+  opacity: 0.9;
+  transition: stroke-dasharray 0.8s ease-in 0.45s;
+}
+
+.hud-bi__fill {
+  transition: stroke-dasharray 0.35s ease-out;
+}
+
+.hud-bi__stop-hi {
+  stop-color: var(--hud-side-hi);
+}
+
+.hud-bi__stop-mid {
+  stop-color: var(--hud-side);
+}
+
+.hud-bi__stop-deep {
+  stop-color: var(--hud-side-deep);
+}
+
+.hud-bi__gold-hi {
+  stop-color: var(--hud-gold-hi);
+}
+
+.hud-bi__gold-mid {
+  stop-color: var(--hud-gold);
+}
+
+.hud-bi__gold-deep {
+  stop-color: var(--hud-gold-deep);
+}
+
+.hud-bi__hole-hi {
+  stop-color: var(--hud-lacquer-hi);
+}
+
+.hud-bi__hole-mid {
+  stop-color: var(--hud-lacquer);
+}
+
+.hud-bi__hole-deep {
+  stop-color: var(--hud-lacquer-deep);
+}
+
+.hud-bi__value {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--hud-font-display);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--hud-gold-hi);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.65);
+}
+
+.hud-bi__value.is-short {
+  font-size: 1.85em;
+}
+
+.hud-bi__value.is-medium {
+  font-size: 1.45em;
+}
+
+.hud-bi__value.is-long {
+  font-size: 1.15em;
+}
+
+/* 快没血了：数字变朱砂色，玉环一明一暗 */
+.hud-bi.is-critical .hud-bi__value {
+  color: var(--hud-cinnabar-hi);
+}
+
+.hud-bi.is-critical .hud-bi__fill {
+  animation: hud-bi-warn 1.3s ease-in-out infinite;
+}
+
+@keyframes hud-bi-warn {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* 名字牌：一头压在玉璧底下 */
+.hud-plaque__board {
+  min-width: 8.6em;
+  max-width: 14.5em;
+  margin-left: -2.2em;
+  padding: 0.1em 0.5em 0.15em 2.2em;
+  border: 0.8em solid transparent;
+  border-image: var(--hud-frame) 14 fill / 0.8em stretch;
+  filter: drop-shadow(0 0.35em 0.45em var(--hud-shadow));
+}
+
+.hud-plaque--them .hud-plaque__board {
+  margin: 0 -2.2em 0 0;
+  padding: 0.1em 2.2em 0.15em 0.5em;
+}
+
+.hud-plaque__name {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-family: var(--hud-font-display);
+  font-size: 1.25em;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--hud-gold-hi);
+}
+
+.hud-plaque--them .hud-plaque__name,
+.hud-plaque--them .hud-plaque__mana {
+  justify-content: flex-end;
+}
+
+.hud-plaque--them .hud-plaque__timeouts {
+  text-align: right;
+}
+
+.hud-plaque__nick {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+
+/* 「你」字小印 */
+.hud-plaque__you {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  font-size: 0.6em;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--hud-jade);
+  border-radius: 0.22em;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.hud-plaque__mana {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.92em;
+  line-height: 1.4;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-plaque__mana-value {
+  position: relative;
+  font-family: var(--hud-font-display);
+  font-size: 1.25em;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hud-gold-hi);
+}
+
+.hud-plaque__timeouts {
+  font-size: 0.9em;
+  line-height: 1.4;
+  color: var(--hud-cinnabar-hi);
+}
+
+/* 一粒玉珠（Mana） */
+.hud-bead {
+  display: inline-block;
+  flex: none;
+  width: 0.82em;
+  height: 0.82em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #f2faf6 0%, var(--hud-jade-hi) 28%, var(--hud-jade) 62%, var(--hud-jade-deep) 100%);
+  box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.55);
+}
+
+/* 这回合要花掉的珠子：空心 */
+.hud-bead.is-spent {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--hud-jade-hi);
+  opacity: 0.6;
+}
+
+/* 身上的效果：一个一粒小牌，前面一个点（给自己加的是青玉色，对方打上来的是朱砂色） */
+.hud-plaque__effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-plaque--them .hud-plaque__effects {
+  justify-content: flex-end;
+}
+
+.hud-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.12em 0.75em 0.16em 0.6em;
+  font-size: 0.9em;
+  line-height: 1.45;
+  color: var(--hud-on-lacquer);
+  background: var(--hud-lacquer);
+  border: 1px solid var(--hud-gold-deep);
+  border-radius: 999px;
+  box-shadow: 0 0.25em 0.4em -0.1em var(--hud-shadow);
+}
+
+.hud-chip::before {
+  content: '';
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--hud-chip-dot);
+}
+
+.hud-chip--boon {
+  --hud-chip-dot: var(--hud-jade-hi);
+}
+
+.hud-chip--harm {
+  --hud-chip-dot: var(--hud-cinnabar-hi);
+}
+
+/* 往上飘的「−12」「+5」「+3」 */
+.hud-float {
+  position: absolute;
+  top: -1.1em;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  font-family: var(--hud-font-display);
+  font-size: 1.4em;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 0.1em 0.4em rgba(0, 0, 0, 0.6);
+}
+
+.hud-bi > .hud-float {
+  top: 0.1em;
+  font-size: 2em;
+}
+
+.hud-float--hurt {
+  color: var(--hud-cinnabar-hi);
+}
+
+.hud-float--heal {
+  color: var(--hud-jade-hi);
+}
+
+.hud-float--mana {
+  color: var(--hud-gold-hi);
+}
+
+/* ---------- 回合轴 ---------- */
+
+.hud-scroll {
+  position: relative;
+  width: 27em;
+  pointer-events: auto;
+  filter: drop-shadow(0 0.6em 0.7em var(--hud-shadow));
+}
+
+/* 上下两根轴：黑漆的圆杆，两头是金轴头 */
+.hud-scroll__rod {
+  position: relative;
+  z-index: 1;
+  height: 0.7em;
+  margin: 0 -0.8em;
+  border-radius: 0.35em;
+  background: linear-gradient(180deg, #57504a 0%, var(--hud-lacquer) 42%, var(--hud-lacquer-deep) 68%, var(--hud-lacquer-hi) 100%);
+}
+
+.hud-scroll__rod--top {
+  height: 0.55em;
+  border-radius: 0 0 0.3em 0.3em;
+}
+
+.hud-scroll__rod::before,
+.hud-scroll__rod::after {
+  content: '';
+  position: absolute;
+  top: -0.12em;
+  bottom: -0.12em;
+  width: 0.9em;
+  border-radius: 0.25em;
+  background: linear-gradient(180deg, var(--hud-gold-hi) 0%, var(--hud-gold) 45%, var(--hud-gold-deep) 100%);
+}
+
+.hud-scroll__rod::before {
+  left: -0.15em;
+}
+
+.hud-scroll__rod::after {
+  right: -0.15em;
+}
+
+/* 绢面：两边一窄条深色的裱边，中间是带横纹的浅绢，里面一圈细金线 */
+.hud-scroll__silk {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5.4em minmax(0, 1fr) 5.4em;
+  align-items: center;
+  padding: 0.5em 1.2em 0.95em;
+  color: var(--hud-ink);
+  background:
+    linear-gradient(90deg, var(--hud-jade-deep) 0 0.6em, transparent 0.6em calc(100% - 0.6em), var(--hud-jade-deep) calc(100% - 0.6em)),
+    repeating-linear-gradient(0deg, rgba(40, 70, 58, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #f5f9f2 0%, var(--hud-silk) 55%, var(--hud-silk-shade) 100%);
+  box-shadow: inset 0 0.55em 0.5em -0.4em rgba(30, 50, 42, 0.55);
+}
+
+.hud-scroll__silk::before {
+  content: '';
+  position: absolute;
+  inset: 0.32em 0.92em 0.36em;
+  border: 1px solid var(--hud-gold);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.hud-scroll__center {
+  text-align: center;
+}
+
+.hud-scroll__round {
+  font-family: var(--hud-font-display);
+  font-size: 2em;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em; /* 字距加在每个字后面，开头补一份才是真的居中 */
+  white-space: nowrap;
+}
+
+.hud-scroll__phase {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3em;
+  font-family: var(--hud-font-kai);
+  font-size: 1.15em;
+  line-height: 1.3;
+  color: var(--hud-ink-soft);
+  white-space: nowrap;
+}
+
+.hud-scroll__dot {
+  align-self: center;
+  width: 0.24em;
+  height: 0.24em;
+  margin: 0 0.15em;
+  border-radius: 50%;
+  background: var(--hud-gold-deep);
+}
+
+.hud-scroll__count {
+  min-width: 1.2em;
+  text-align: center;
+  font-family: var(--hud-font-display);
+  font-size: 1.15em;
+  font-weight: 900;
+  color: var(--hud-ink);
+}
+
+/* 只剩最后几秒：秒数变朱砂色，跳着提醒 */
+.hud-scroll__phase.is-urgent .hud-scroll__count {
+  color: var(--hud-cinnabar);
+  animation: hud-count-beat 1s var(--hud-ease-out) infinite;
+}
+
+@keyframes hud-count-beat {
+  0% {
+    transform: scale(1.35);
+  }
+
+  60%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 两头的小印：我在左、对方在右 */
+.hud-scroll__seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12em;
+  min-width: 0;
+}
+
+.hud-stamp {
+  display: grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  font-family: var(--hud-font-display);
+  font-size: 1.1em;
+  font-weight: 900;
+  line-height: 1;
+  border-radius: 0.2em;
+}
+
+.hud-stamp.is-empty {
+  border: 1.5px dashed var(--hud-ink-soft);
+  opacity: 0.55;
+}
+
+.hud-stamp.is-sealed {
+  color: #fff;
+  background: var(--hud-cinnabar);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(60, 20, 10, 0.4);
+  transform: rotate(-5deg);
+  animation: hud-stamp-in 0.45s var(--hud-ease-out);
+}
+
+.hud-stamp.is-open {
+  color: #fff;
+  background: var(--hud-jade);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(10, 40, 30, 0.4);
+  transform: rotate(4deg);
+  animation: hud-stamp-in 0.45s var(--hud-ease-out);
+}
+
+@keyframes hud-stamp-in {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+.hud-scroll__who {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--hud-font-display);
+  font-size: 0.92em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.hud-scroll__status {
+  font-size: 0.86em;
+  line-height: 1.2;
+  color: var(--hud-ink-soft);
+  white-space: nowrap;
+}
+
+/* 一炷香：剩多少时间香就有多长，烧过的是一线香灰，香头一点火星 */
+.hud-incense {
+  position: absolute;
+  right: 1.5em;
+  bottom: 0.52em;
+  left: 1.5em;
+  height: 0.16em;
+  border-radius: 0.08em;
+  background: repeating-linear-gradient(90deg, rgba(72, 86, 79, 0.35) 0 0.2em, transparent 0.2em 0.42em);
+}
+
+.hud-incense__stick {
+  position: relative;
+  height: 100%;
+  min-width: 0.2em;
+  border-radius: 0.08em;
+  background: linear-gradient(90deg, var(--hud-gold-deep), var(--hud-gold));
+  transition: width 1s linear;
+}
+
+.hud-incense__ember {
+  position: absolute;
+  top: 50%;
+  right: -0.2em;
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd9a8 0%, var(--hud-cinnabar) 55%, var(--hud-cinnabar-deep) 100%);
+  transform: translateY(-50%);
+  animation: hud-ember 1.4s ease-in-out infinite;
+}
+
+@keyframes hud-ember {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- 左边的挂牌 ---------- */
+
+.hud-tab {
+  display: grid;
+  place-items: center;
+  width: 2.5em;
+  padding: 0.5em 0 0.25em;
+  writing-mode: vertical-rl;
+  font-family: var(--hud-font-display);
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.3em;
+  color: var(--hud-gold-hi);
+  background: none;
+  border: 0.62em solid transparent;
+  border-image: var(--hud-frame) 14 fill / 0.62em stretch;
+  filter: drop-shadow(0 0.3em 0.35em var(--hud-shadow));
+  transition: transform 0.3s var(--hud-ease-out);
+}
+
+.hud-tab:hover:not(:disabled) {
+  transform: translateX(0.18em);
+}
+
+.hud-tab.is-open {
+  color: #fff;
+  border-image-source: var(--hud-frame-jade);
+}
+
+.hud-tab:disabled {
+  opacity: 0.5;
+}
+
+/* ---------- 黑漆金线板（出牌面板、战报、五行、规则、操作说明都是它） ---------- */
+
+.hud-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 0.35em 0.1em;
+  border: 0.95em solid transparent;
+  border-image: var(--hud-frame) 14 fill / 0.95em stretch;
+  filter: drop-shadow(0 0.6em 0.8em var(--hud-shadow));
+}
+
+.hud-board__head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8em;
+  padding-bottom: 0.42em;
+  background: var(--hud-hairline) bottom / 100% 1px no-repeat;
+}
+
+.hud-board__title {
+  font-family: var(--hud-font-display);
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  color: var(--hud-gold-hi);
+}
+
+.hud-board__count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+/* 回合轴下面的一行小字（宽屏）：链上对局提醒别离开页面，训练局说明不上链。夹在左右两栏中间，放不下就折成两行 */
+.hud-caption {
+  position: absolute;
+  top: 7.95em;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--hud-column) - 6em);
+  padding: 0.12em 1em 0.18em;
+  transform: translateX(-50%);
+  font-size: 0.86em;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--hud-on-lacquer-soft);
+  background: var(--hud-lacquer);
+  border: 1px solid color-mix(in srgb, var(--hud-gold-deep) 70%, transparent);
+  border-radius: 0.9em;
+  box-shadow: 0 0.3em 0.5em -0.15em var(--hud-shadow);
+}
+
+/* ---------- 出牌面板 ---------- */
+
+.hud-contract {
+  align-self: stretch;
+}
+
+.hud-contract__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-right: -0.55em;
+  padding-right: 0.55em;
+}
+
+.hud-entry {
+  display: grid;
+  grid-template-columns: 3.1em minmax(0, 1fr);
+  gap: 0.4em 0.7em;
+  padding: 0.6em 0 0.65em;
+}
+
+.hud-entry + .hud-entry {
+  background: var(--hud-hairline) top / 100% 1px no-repeat;
+}
+
+.hud-entry__face {
+  align-self: start;
+  overflow: hidden;
+  border-radius: 0.25em;
+  box-shadow: 0 0 0 1px var(--hud-gold-deep), 0 0.2em 0.4em rgba(0, 0, 0, 0.5);
+}
+
+.hud-entry__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.1em 0.5em;
+}
+
+.hud-entry__name {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 0;
+  font-family: var(--hud-font-display);
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.hud-entry__remove {
+  padding: 0.05em 0.55em 0.1em;
+  font-size: 0.9em;
+  color: var(--hud-on-lacquer-soft);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 0.25em;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.hud-entry__remove:hover {
+  color: var(--hud-on-lacquer);
+  border-color: var(--hud-gold-deep);
+}
+
+.hud-entry__meta {
+  grid-column: 1 / -1;
+  font-size: 0.9em;
+  line-height: 1.4;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-entry__body {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+
+.hud-entry__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em 0.8em;
+}
+
+.hud-entry__points {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.95em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-entry__preview {
+  font-size: 0.98em;
+  font-weight: 500;
+  color: var(--hud-gold-hi);
+}
+
+.hud-entry__hint,
+.hud-entry__cost {
+  font-size: 0.9em;
+  line-height: 1.45;
+  color: var(--hud-on-lacquer-soft);
+}
+
+/* 攻击 / 防御 / 辅助：嵌在漆槽里的三格，选中的那格是一块羊脂玉 */
+.hud-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--hud-lacquer-deep);
+  border: 1px solid var(--hud-gold-deep);
+  border-radius: 0.35em;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.hud-segment__button {
+  min-width: 3.1em;
+  padding: 0.2em 0.7em 0.28em;
+  font-family: var(--hud-font-display);
+  font-size: 0.98em;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--hud-on-lacquer-soft);
+  background: none;
+  border: 0;
+  border-radius: 0.25em;
+  transition: color 0.15s;
+}
+
+.hud-segment__button:hover:not(:disabled) {
+  color: var(--hud-on-lacquer);
+}
+
+.hud-segment__button.is-active,
+.hud-segment__button.is-active:hover {
+  color: var(--hud-ink);
+  background: linear-gradient(170deg, #fff 0%, var(--hud-suet) 35%, var(--hud-suet-shade) 100%);
+  box-shadow: inset 0 -1px 0 var(--hud-suet-deep), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.hud-segment__button:disabled {
+  opacity: 0.38;
+}
+
+/* 加减按钮：两粒金边的小圆钮夹着数字 */
+.hud-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.hud .hud-stepper__button {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  padding: 0;
+  color: var(--hud-gold-hi);
+  background: linear-gradient(180deg, var(--hud-lacquer-hi), var(--hud-lacquer));
+  border: 1px solid var(--hud-gold-deep);
+  border-radius: 50%;
+  transition: color 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.hud .hud-stepper__button:hover:not(:disabled) {
+  color: #fff;
+  border-color: var(--hud-gold);
+}
+
+.hud .hud-stepper__button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.hud .hud-stepper__button:disabled {
+  opacity: 0.32;
+}
+
+.hud-stepper__value {
+  min-width: 1.5em;
+  text-align: center;
+  font-family: var(--hud-font-display);
+  font-size: 1.2em;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--hud-gold-hi);
+}
+
+.hud-select {
+  width: 100%;
+  padding: 0.3em 0.6em;
+  font: inherit;
+  font-size: 0.95em;
+  color: var(--hud-on-lacquer);
+  background: var(--hud-lacquer-deep);
+  border: 1px solid var(--hud-gold-deep);
+  border-radius: 0.3em;
+}
+
+/* 一个技能：名字和次数一行，下面是还剩几次、这局规则里的效果 */
+.hud-skill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.2em 0.6em;
+  padding-top: 0.5em;
+  border-top: 1px dashed color-mix(in srgb, var(--hud-gold) 32%, transparent);
+}
+
+.hud-skill__name {
+  font-family: var(--hud-font-display);
+  font-weight: 700;
+}
+
+.hud-skill__info,
+.hud-skill__effect {
+  grid-column: 1 / -1;
+  font-size: 0.9em;
+  line-height: 1.45;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-skill__effect:empty {
+  display: none;
+}
+
+.hud-contract__sum {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  padding-top: 0.55em;
+  font-size: 0.95em;
+  background: var(--hud-hairline) top / 100% 1px no-repeat;
+}
+
+.hud-contract__sum b {
+  font-family: var(--hud-font-display);
+  font-size: 1.15em;
+  font-weight: 800;
+  color: var(--hud-gold-hi);
+}
+
+.hud-contract__problem {
+  color: var(--hud-cinnabar-hi);
+}
+
+.hud-contract__auto {
+  font-size: 0.94em;
+  line-height: 1.45;
+  color: var(--hud-on-lacquer-soft);
+}
+
+/* ---------- 操作说明（法阵里还没牌时） ---------- */
+
+.hud-howto {
+  align-self: stretch;
+}
+
+.hud-howto__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-howto__steps li {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6em;
+  font-size: 0.98em;
+}
+
+.hud-howto__steps .hud-icon {
+  margin-top: 0.08em;
+  font-size: 1.35em;
+  color: var(--hud-gold-hi);
+}
+
+.hud-howto__more {
+  margin-top: 0.6em;
+  padding-top: 0.55em;
+  font-size: 0.9em;
+  line-height: 1.5;
+  color: var(--hud-on-lacquer-soft);
+  background: var(--hud-hairline) top / 100% 1px no-repeat;
+}
+
+/* ---------- 小笺（一两句话的状态） ---------- */
+
+.hud-slip {
+  align-self: stretch;
+  padding: 0.5em 0.9em 0.55em;
+  font-size: 0.98em;
+  color: var(--hud-on-lacquer);
+  background: linear-gradient(180deg, var(--hud-lacquer-hi) 0%, var(--hud-lacquer) 45%);
+  border: 1px solid var(--hud-gold-deep);
+  border-radius: 0.3em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-gold) 26%, transparent), 0 0.4em 0.7em -0.2em var(--hud-shadow);
+}
+
+/* 盖了牌：一张浅绢小笺，左边盖着朱砂印 */
+.hud-slip--sealed {
+  position: relative;
+  padding-left: 3em;
+  color: var(--hud-ink);
+  background: linear-gradient(180deg, #f5f9f2 0%, var(--hud-silk) 100%);
+  border-color: var(--hud-gold);
+  box-shadow: 0 0.4em 0.7em -0.2em var(--hud-shadow);
+}
+
+.hud-slip--sealed::before {
+  content: attr(data-stamp);
+  position: absolute;
+  top: 0.5em;
+  left: 0.75em;
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  font-family: var(--hud-font-display);
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  background: var(--hud-cinnabar);
+  border-radius: 0.2em;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  transform: rotate(-5deg);
+}
+
+.hud-slip--warn {
+  color: var(--hud-cinnabar-hi);
+  border-color: var(--hud-cinnabar);
+}
+
+/* ---------- 一般的按钮（本回合不出牌、换场景、认输、窄屏的抽屉按钮） ---------- */
+
+.hud .hud-button {
+  padding: 0.4em 1.1em 0.48em;
+  font-family: var(--hud-font-display);
+  font-size: 0.98em;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  color: var(--hud-on-lacquer);
+  background: linear-gradient(180deg, var(--hud-lacquer-hi) 0%, var(--hud-lacquer) 45%, var(--hud-lacquer-deep) 100%);
+  border: 1px solid var(--hud-gold-deep);
+  border-radius: 0.35em;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--hud-gold) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0.35em 0.6em -0.15em var(--hud-shadow);
+  pointer-events: auto;
+  transition: transform 0.2s var(--hud-ease-out), border-color 0.2s, color 0.2s;
+}
+
+.hud .hud-button:hover:not(:disabled) {
+  color: #fff;
+  border-color: var(--hud-gold);
+  transform: translateY(-1px);
+}
+
+.hud .hud-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.hud .hud-button:disabled {
+  opacity: 0.45;
+}
+
+.hud .hud-button--danger {
+  color: var(--hud-cinnabar-hi);
+  border-color: var(--hud-cinnabar-deep);
+}
+
+.hud .hud-button--danger:hover:not(:disabled) {
+  color: #fff;
+  border-color: var(--hud-cinnabar);
+}
+
+.hud .hud-button--main {
+  color: #fff;
+  background: linear-gradient(180deg, var(--hud-jade) 0%, var(--hud-jade-deep) 100%);
+  border-color: var(--hud-gold);
+}
+
+/* ---------- 主按钮那一排：本回合不出牌、法力珠、主按钮 ---------- */
+
+.hud-dock {
+  /* 我这一组用我方的颜色（玉环） */
+  --hud-side: var(--hud-me);
+  --hud-side-hi: var(--hud-me-hi);
+  --hud-side-deep: var(--hud-me-deep);
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5em;
+  margin-top: 0.15em;
+}
+
+/* 我身上的效果、连续超时：在这一组的最上面排一行小牌 */
+.hud-dock__effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 一排：玉璧、名字和 Mana 的牌子、主按钮；牌子两头各压在玉璧和主按钮底下 */
+.hud-dock__row {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+.hud-dock .hud-bi {
+  width: 7em;
+  height: 7em;
+}
+
+.hud-dock .hud-bi__value.is-short {
+  font-size: 1.6em;
+}
+
+.hud-dock .hud-bi__value.is-medium {
+  font-size: 1.25em;
+}
+
+.hud-dock .hud-bi__value.is-long {
+  font-size: 1em;
+}
+
+.hud-dock__board {
+  flex: 1;
+  min-width: 0;
+  margin: 0 -2.4em;
+  padding: 0.05em 2.3em 0.1em;
+  border: 0.8em solid transparent;
+  border-image: var(--hud-frame) 14 fill / 0.8em stretch;
+  filter: drop-shadow(0 0.35em 0.45em var(--hud-shadow));
+}
+
+.hud-dock__board .hud-plaque__name {
+  font-size: 1.15em;
+}
+
+.hud-dock__mana {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.hud-dock__mana-label {
+  font-size: 0.86em;
+  letter-spacing: 0.06em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-dock__mana-value {
+  position: relative;
+  display: inline-block;
+  font-family: var(--hud-font-display);
+  font-size: 1.5em;
+  font-weight: 900;
+  color: var(--hud-gold-hi);
+}
+
+/* 法阵里放了牌：数字后面一个箭头，指向出完以后剩下的 Mana */
+.hud-dock__mana-after {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  font-family: var(--hud-font-display);
+  font-size: 1.15em;
+  font-weight: 800;
+  color: var(--hud-jade-hi);
+}
+
+.hud-dock__mana-after .hud-icon {
+  font-size: 0.9em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+/* 法力珠：一粒 1 点，十粒一排、五粒一组；这回合要花掉的是空心的 */
+.hud-beads {
+  display: flex;
+  flex-wrap: wrap;
+  width: 7.6em;
+  margin-top: 0.25em;
+}
+
+.hud-beads .hud-bead {
+  width: 0.56em;
+  height: 0.56em;
+  margin: 0 0.18em 0.2em 0;
+}
+
+.hud-beads .hud-bead:nth-child(5n) {
+  margin-right: 0.5em;
+}
+
+.hud-beads .hud-bead:nth-child(10n) {
+  margin-right: 0;
+}
+
+.hud-beads .hud-bead.is-spent {
+  box-shadow: inset 0 0 0 1.2px var(--hud-jade-hi);
+}
+
+.hud-beads__more {
+  font-size: 0.82em;
+  line-height: 1;
+  color: var(--hud-on-lacquer-soft);
+}
+
+/* 主按钮在这一排里小一号，压在牌子的右头上 */
+.hud-dock .hud-seal {
+  z-index: 1;
+  font-size: 0.875em;
+}
+
+/* 窄屏的抽屉里：上面一排已经有我的小玉璧，这里只留 Mana 和主按钮 */
+.hud-dock.is-compact .hud-dock__board {
+  margin: 0 0.8em 0 0;
+  padding: 0.1em 0.4em 0.15em;
+}
+
+/* 主按钮：金圈里一枚青玉钮 */
+.hud-seal {
+  position: relative;
+  flex: none;
+  width: 8em;
+  height: 8em;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  filter: drop-shadow(0 0.55em 0.65em var(--hud-shadow));
+  transition: transform 0.3s var(--hud-ease-out), filter 0.3s var(--hud-ease-out);
+}
+
+.hud-seal__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 210deg,
+    var(--hud-gold-deep),
+    var(--hud-gold-hi) 18%,
+    var(--hud-gold) 36%,
+    var(--hud-gold-deep) 55%,
+    var(--hud-gold-hi) 74%,
+    var(--hud-gold) 88%,
+    var(--hud-gold-deep)
+  );
+  box-shadow: inset 0 0 0 1px rgba(60, 40, 8, 0.7);
+}
+
+.hud-seal__face {
+  position: absolute;
+  inset: 0.42em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  border-radius: 50%;
+  background:
+    radial-gradient(58% 42% at 32% 22%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(circle at 50% 60%, var(--hud-jade) 0%, var(--hud-jade) 42%, var(--hud-jade-deep) 100%);
+  box-shadow: inset 0 -0.5em 0.8em rgba(4, 30, 24, 0.5), inset 0 0.12em 0.2em rgba(255, 255, 255, 0.5), 0 0 0 1px rgba(40, 26, 4, 0.75);
+  transition: filter 0.3s;
+}
+
+.hud-seal__label {
+  font-family: var(--hud-font-display);
+  font-size: 2.15em;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-indent: 0.08em;
+  color: #f8f4e6;
+  text-shadow: 0 -1px 0 rgba(6, 40, 30, 0.7), 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.hud-seal__sub {
+  font-size: 0.86em;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: rgba(248, 244, 230, 0.94);
+}
+
+.hud-seal.is-ready:hover {
+  transform: translateY(-0.18em);
+  filter: drop-shadow(0 0.8em 0.85em var(--hud-shadow)) brightness(1.07);
+}
+
+.hud-seal.is-ready:active {
+  transform: translateY(0.1em) scale(0.98);
+}
+
+/* 现在点不了、对局不在进行：还是青玉，只是暗下去、不那么鲜（不变成灰的，第一眼看过去按钮不是死的） */
+.hud-seal.is-disabled .hud-seal__face,
+.hud-seal.is-idle .hud-seal__face {
+  filter: saturate(0.6) brightness(0.7);
+}
+
+.hud-seal.is-disabled .hud-seal__ring,
+.hud-seal.is-idle .hud-seal__ring {
+  filter: saturate(0.7) brightness(0.78);
+}
+
+.hud-seal.is-disabled .hud-seal__label,
+.hud-seal.is-idle .hud-seal__label,
+.hud-seal.is-disabled .hud-seal__sub,
+.hud-seal.is-idle .hud-seal__sub {
+  opacity: 0.8;
+}
+
+/* 交易 / 请求进行中：金圈慢慢转 */
+.hud-seal.is-busy .hud-seal__ring {
+  animation: hud-spin 1.6s linear infinite;
+}
+
+@keyframes hud-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 盖了牌：玉钮换成一枚朱砂印，「啪」地盖下来 */
+.hud-seal.is-sealed .hud-seal__face {
+  background:
+    radial-gradient(58% 42% at 32% 22%, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 72%),
+    radial-gradient(circle at 50% 60%, var(--hud-cinnabar) 0%, var(--hud-cinnabar) 45%, var(--hud-cinnabar-deep) 100%);
+  box-shadow: inset 0 -0.5em 0.8em rgba(50, 8, 4, 0.5), inset 0 0.12em 0.2em rgba(255, 255, 255, 0.4), 0 0 0 1px rgba(40, 26, 4, 0.75);
+  animation: hud-seal-press 0.55s var(--hud-ease-out);
+}
+
+.hud-seal.is-sealed .hud-seal__label {
+  text-shadow: 0 -1px 0 rgba(70, 12, 6, 0.7), 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+@keyframes hud-seal-press {
+  0% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+
+  55% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ---------- 战报（上回合结果） ---------- */
+
+.hud-report__sides {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-right: -0.55em;
+  padding-right: 0.55em;
+}
+
+.hud-report__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  padding: 0.6em 0 0.65em;
+}
+
+.hud-report__side + .hud-report__side {
+  background: var(--hud-hairline) top / 100% 1px no-repeat;
+}
+
+.hud-report__numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1em 0.9em;
+  font-size: 0.95em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-report__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--hud-font-display);
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.hud-report__side.is-me .hud-report__name {
+  color: var(--hud-me-hi);
+}
+
+.hud-report__side.is-them .hud-report__name {
+  color: var(--hud-them-hi);
+}
+
+.hud-report__damage.is-hurt {
+  font-weight: 600;
+  color: var(--hud-cinnabar-hi);
+}
+
+.hud-report__plays {
+  font-size: 0.95em;
+}
+
+.hud-report__detail {
+  font-size: 0.9em;
+  line-height: 1.45;
+  color: var(--hud-gold-hi);
+}
+
+.hud-report__combo {
+  font-size: 0.9em;
+  line-height: 1.45;
+  color: var(--hud-jade-hi);
+}
+
+/* ---------- 五行相生相克小图 ---------- */
+
+.hud-wuxing__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8em 1em;
+  padding-top: 0.75em;
+}
+
+.hud-wuxing__chart {
+  flex: none;
+  width: 10.5em;
+  height: 10.5em;
+  margin: 0 auto;
+}
+
+.hud-wuxing__plate {
+  fill: var(--hud-suet);
+}
+
+.hud-wuxing__node {
+  font-family: var(--hud-font-display);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.hud-wuxing__legend {
+  flex: 1 1 9em;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  font-size: 0.95em;
+}
+
+.hud-wuxing__key {
+  font-weight: 700;
+  color: var(--hud-on-lacquer);
+}
+
+/* 说明前面的小样：一小块玉上画一道金线 / 墨线 */
+.hud-wuxing__key::before {
+  content: '';
+  display: inline-block;
+  width: 1.5em;
+  height: 0.7em;
+  margin-right: 0.45em;
+  vertical-align: baseline;
+  border-radius: 2px;
+  background: linear-gradient(var(--hud-key-line), var(--hud-key-line)) center / 78% 2px no-repeat, var(--hud-suet);
+}
+
+.hud-wuxing__key--gold {
+  --hud-key-line: var(--hud-gold-deep);
+}
+
+.hud-wuxing__key--ink {
+  --hud-key-line: var(--hud-ink);
+}
+
+/* ---------- 规则 ---------- */
+
+.hud-rules__list {
+  min-height: 0;
+  margin: 0 -0.55em 0 0;
+  padding: 0.7em 0.55em 0.2em 1.5em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  font-size: 0.95em;
+  list-style: decimal;
+}
+
+.hud-rules__list li::marker {
+  font-family: var(--hud-font-display);
+  font-weight: 700;
+  color: var(--hud-gold-hi);
+}
+
+.hud-rules__actions {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8em;
+  margin-top: 0.5em;
+  padding-top: 0.7em;
+  background: var(--hud-hairline) top / 100% 1px no-repeat;
+}
+
+/* ---------- 提示条：挂在回合轴下面 ---------- */
+
+.hud-toast {
+  position: absolute;
+  top: 9.3em;
+  right: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  padding: 0 1em;
+}
+
+.hud-toast__slip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55em;
+  max-width: min(36em, 100%);
+  padding: 0.5em 1.1em 0.55em 0.9em;
+  color: var(--hud-on-lacquer);
+  background: linear-gradient(180deg, var(--hud-lacquer-hi) 0%, var(--hud-lacquer) 45%);
+  border: 1px solid var(--hud-gold-deep);
+  border-radius: 0.3em;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-gold) 26%, transparent), 0 0.5em 0.9em -0.2em var(--hud-shadow);
+  pointer-events: auto;
+  animation: hud-toast-in 0.45s var(--hud-ease-out);
+}
+
+.hud-toast__slip .hud-icon {
+  margin-top: 0.12em;
+  font-size: 1.25em;
+  color: var(--hud-gold-hi);
+}
+
+.hud-toast__slip--success {
+  border-color: var(--hud-jade);
+}
+
+.hud-toast__slip--success .hud-icon {
+  color: var(--hud-jade-hi);
+}
+
+.hud-toast__slip--failure {
+  border-color: var(--hud-cinnabar);
+}
+
+.hud-toast__slip--failure .hud-icon {
+  color: var(--hud-cinnabar-hi);
+}
+
+@keyframes hud-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.8em);
+  }
+}
+
+/* ---------- 放大的卡牌说明（11-11，UI 重构 3.3）：左边卡面小图，右边卡名、原生值、技能 ---------- */
+
+.hud-detail {
+  position: absolute;
+  z-index: 10;
+  flex-direction: row;
+  gap: 0.8em;
+  pointer-events: none;
+}
+
+.hud-detail__face {
+  flex: none;
+  align-self: flex-start;
+  width: 5.4em;
+  overflow: hidden;
+  border-radius: 0.3em;
+  box-shadow: 0 0 0 1px var(--hud-gold-deep), 0 0.2em 0.4em rgba(0, 0, 0, 0.5);
+}
+
+.hud-detail__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+}
+
+.hud-detail__name {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-family: var(--hud-font-display);
+  font-size: 1.25em;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--hud-gold-hi);
+}
+
+.hud-detail__owner {
+  font-size: 0.9em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-detail__points {
+  font-weight: 600;
+}
+
+.hud-detail__skill {
+  padding-top: 0.4em;
+  font-size: 0.92em;
+  line-height: 1.45;
+  border-top: 1px dashed color-mix(in srgb, var(--hud-gold) 32%, transparent);
+}
+
+.hud-detail__skill-title {
+  font-weight: 700;
+  color: var(--hud-suet);
+}
+
+.hud-detail__skill-intro {
+  color: var(--hud-on-lacquer-soft);
+}
+
+/* ---------- 废弃区列表（触屏的抽屉里，11-11） ---------- */
+
+.hud-discard__empty {
+  padding-top: 0.6em;
+  font-size: 0.95em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+.hud-discard__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6em;
+  padding-top: 0.7em;
+}
+
+.hud-discard__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  text-align: center;
+}
+
+.hud-discard__name {
+  font-size: 0.92em;
+  line-height: 1.3;
+}
+
+.hud-discard__slot {
+  font-size: 0.86em;
+  color: var(--hud-on-lacquer-soft);
+}
+
+/* ---------- 属性的小圆牌（出牌面板、放大说明框都用；这一条不依赖外层的变量，所以字体这里再写一遍） ---------- */
+
+.hud-element {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.55em;
+  height: 1.55em;
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STZhongsong', 'SimSun', serif;
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--hud-element-rim, #c9a24a), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* =============================================================================
+   窄屏、很矮的屏（紧凑的排法）：上面一排是双方的小玉璧和小回合轴，面板收成底部抽屉
+   ============================================================================= */
+
+.hud-top {
+  position: absolute;
+  top: 0;
+  right: 0.5em;
+  left: 0.5em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5em;
+}
+
+.hud-top > .hud-plaque {
+  margin-top: 0.5em;
+}
+
+.hud-top > .hud-plaque--them {
+  justify-self: end;
+}
+
+.hud.is-compact .hud-bi {
+  width: 3.9em;
+  height: 3.9em;
+}
+
+.hud.is-compact .hud-bi__value.is-short {
+  font-size: 1em;
+}
+
+.hud.is-compact .hud-bi__value.is-medium {
+  font-size: 0.85em;
+}
+
+.hud.is-compact .hud-bi__value.is-long {
+  font-size: 0.72em;
+}
+
+.hud.is-compact .hud-bi > .hud-float {
+  font-size: 1.4em;
+}
+
+/* 小号的名字牌：不压在玉璧底下，一块简单的黑漆小牌 */
+.hud.is-compact .hud-plaque__board {
+  min-width: 0;
+  max-width: 8.5em;
+  margin: 0 0 0 0.35em;
+  padding: 0.15em 0.55em 0.2em;
+  background: var(--hud-lacquer);
+  border: 1px solid var(--hud-gold-deep);
+  border-image: none;
+  border-radius: 0.3em;
+  filter: none;
+  box-shadow: 0 0.25em 0.45em -0.1em var(--hud-shadow);
+}
+
+.hud.is-compact .hud-plaque--them .hud-plaque__board {
+  margin: 0 0.35em 0 0;
+  padding: 0.15em 0.55em 0.2em;
+}
+
+.hud.is-compact .hud-plaque__name {
+  font-size: 1em;
+}
+
+.hud.is-compact .hud-chip {
+  font-size: 0.86em;
+}
+
+.hud.is-compact .hud-scroll {
+  width: auto;
+  min-width: 11.5em;
+}
+
+.hud.is-compact .hud-scroll__silk {
+  grid-template-columns: 2.6em minmax(0, 1fr) 2.6em;
+  padding: 0.3em 0.9em 0.7em;
+}
+
+.hud.is-compact .hud-scroll__silk::before {
+  inset: 0.22em 0.8em 0.26em;
+}
+
+.hud.is-compact .hud-scroll__round {
+  font-size: 1.3em;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+}
+
+.hud.is-compact .hud-scroll__phase {
+  font-size: 0.95em;
+}
+
+.hud.is-compact .hud-stamp {
+  font-size: 0.86em;
+}
+
+.hud.is-compact .hud-scroll__who {
+  font-size: 0.8em;
+}
+
+.hud.is-compact .hud-incense {
+  right: 1.2em;
+  bottom: 0.36em;
+  left: 1.2em;
+}
+
+.hud.is-compact .hud-toast {
+  top: 5.4em;
+}
+
+/* 窄到一排放不下（不到 560）：双方在第一行，回合轴换到第二行正中 */
+@media (max-width: 559px) {
+  .hud-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .hud-top > .hud-scroll {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-top: -0.2em;
+  }
+
+  .hud-top > .hud-plaque--them {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .hud.is-compact .hud-toast {
+    top: 10.4em;
+  }
+}
+
+/* 左下、右下的抽屉按钮 */
+.hud-bar {
+  position: absolute;
+  bottom: 0.75em;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.hud-bar--left {
+  left: 0.75em;
+  align-items: flex-start;
+}
+
+.hud-bar--right {
+  right: 0.75em;
+  align-items: flex-end;
+}
+
+/* 底部抽屉：一整张黑漆，里面的板不再画框（不套两层），用金线隔开 */
+.hud-drawer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  max-height: 60dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  padding: 0.9em 0.9em 4.2em;
+  background: linear-gradient(180deg, var(--hud-lacquer-hi) 0, var(--hud-lacquer) 2.5em);
+  border-top: 1px solid var(--hud-gold);
+  border-radius: 0.8em 0.8em 0 0;
+  box-shadow: 0 -0.5em 1.2em -0.3em var(--hud-shadow);
+  pointer-events: auto;
+}
+
+.hud-drawer.is-touch {
+  padding-bottom: 7em;
+}
+
+.hud-drawer > * {
+  flex: none;
+}
+
+.hud-drawer .hud-board,
+.hud-drawer .hud-dock__board {
+  padding: 0;
+  border: 0;
+  border-image: none;
+  filter: none;
+}
+
+.hud-drawer .hud-board + .hud-board {
+  padding-top: 0.7em;
+  background: var(--hud-hairline) top / 100% 1px no-repeat;
+}
+
+.hud-drawer .hud-contract__list,
+.hud-drawer .hud-report__sides,
+.hud-drawer .hud-rules__list {
+  overflow: visible;
+}
+
+/* 手指点的地方大一点 */
+.hud.is-compact .hud-stepper__button {
+  width: 2.3em;
+  height: 2.3em;
+}
+
+.hud.is-compact .hud-segment__button {
+  padding: 0.45em 0.8em 0.5em;
+}
+
+.hud.is-compact .hud-button {
+  padding: 0.6em 1.1em 0.66em;
+}
+
+/* ---------- 还读不到对局时的那一屏（读取中、读不到、不在这局里） ---------- */
+
+.hud-message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.4em;
+  padding: 1.5em;
+  font-size: 16px;
+  pointer-events: auto;
+}
+
+.hud-message__text {
+  max-width: 28em;
+  text-align: center;
+  font-family: var(--hud-font-display);
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--hud-ink);
+}
+
+/* ---------- 不想看动画的人：收掉会一直动的和进场的动画 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .hud *,
+  .hud *::before,
+  .hud *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* =============================================================================
+   江湖客栈（UI 重构 3.5，2026-11-16）：胡桃木牌、朱红漆钮、黄铜框和方孔铜钱。
+   仅替换材质，沿用宽屏 / 窄屏的布局、按钮状态和原有动画。
+   两张即梦材质原图有极窄透明边；背景居中放大至 108%，底下始终有实色木胎。
+   ============================================================================= */
+
+.hud[data-scene='kezhan'] {
+  --hud-shadow: rgba(12, 6, 3, 0.6);
+  --hud-walnut-texture: url('../../../assets/scenes/kezhan-walnut-tile.png');
+  --hud-red-texture: url('../../../assets/scenes/kezhan-red-lacquer-tile.png');
+
+  /* 九宫格的中间留透明孔，让板面的真实木纹透出来；黄铜压条仍保持委角轮廓。 */
+  --hud-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop stop-color='%23855731'/%3E%3Cstop offset='.35' stop-color='%2353321C'/%3E%3Cstop offset='1' stop-color='%232E190E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .5H41A6.5 6.5 0 0 0 47.5 7V41A6.5 6.5 0 0 0 41 47.5H7A6.5 6.5 0 0 0 .5 41V7A6.5 6.5 0 0 0 7 .5ZM14 14V34H34V14Z' fill='url(%23g)' fill-rule='evenodd' stroke='%237A5A28' stroke-width='.7'/%3E%3Cpath d='M9.665 3H38.335A9.5 9.5 0 0 0 45 9.665V38.335A9.5 9.5 0 0 0 38.335 45H9.665A9.5 9.5 0 0 0 3 38.335V9.665A9.5 9.5 0 0 0 9.665 3Z' fill='none' stroke='%23D5AD61' stroke-width='.8'/%3E%3C/svg%3E");
+  --hud-frame-jade: var(--hud-frame);
+}
+
+/* 大面板、姓名牌和侧边挂牌共用深木底；压暗纹理，浅金文字在木纹上仍清楚。 */
+.hud[data-scene='kezhan'] .hud-board,
+.hud[data-scene='kezhan'] .hud-plaque__board,
+.hud[data-scene='kezhan'] .hud-dock__board,
+.hud[data-scene='kezhan'] .hud-tab {
+  background-color: var(--hud-lacquer-deep);
+  background-image: linear-gradient(rgba(38, 19, 9, 0.7), rgba(26, 12, 6, 0.8)), var(--hud-walnut-texture);
+  background-position: center;
+  background-size: 100% 100%, 108% 108%;
+  background-clip: padding-box;
+}
+
+.hud[data-scene='kezhan'] .hud-tab.is-open {
+  color: #fff4dd;
+  background-color: var(--hud-cinnabar-deep);
+  background-image: linear-gradient(rgba(98, 24, 16, 0.28), rgba(60, 12, 8, 0.58)), var(--hud-red-texture);
+}
+
+/* 回合卷轴用暖绢，木轴与朱红裱边让它和客栈棋台连在一起。 */
+.hud[data-scene='kezhan'] .hud-scroll__rod {
+  background-color: var(--hud-lacquer);
+  background-image:
+    linear-gradient(rgba(233, 190, 121, 0.2), rgba(33, 15, 7, 0.6)),
+    var(--hud-walnut-texture);
+  background-position: center;
+  background-size: 100% 100%, 108% 108%;
+}
+
+.hud[data-scene='kezhan'] .hud-scroll__silk {
+  background:
+    linear-gradient(90deg, #6b2017 0 0.6em, transparent 0.6em calc(100% - 0.6em), #6b2017 calc(100% - 0.6em)),
+    repeating-linear-gradient(0deg, rgba(95, 59, 24, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #f8ebd2 0%, var(--hud-silk) 55%, var(--hud-silk-shade) 100%);
+  box-shadow: inset 0 0.55em 0.5em -0.4em rgba(66, 28, 10, 0.5);
+}
+
+/* 一般操作仍是木钮，主操作改朱红漆；交互尺寸由原有响应式样式决定。 */
+.hud[data-scene='kezhan'] .hud-button,
+.hud[data-scene='kezhan'] .hud-stepper__button {
+  background-color: var(--hud-lacquer);
+  background-image: linear-gradient(rgba(62, 31, 14, 0.5), rgba(29, 13, 6, 0.75)), var(--hud-walnut-texture);
+  background-position: center;
+  background-size: 100% 100%, 108% 108%;
+}
+
+.hud[data-scene='kezhan'] .hud-button--main,
+.hud[data-scene='kezhan'] .hud-seal__face {
+  color: #fff4dd;
+  background-color: var(--hud-cinnabar-deep);
+  background-image:
+    radial-gradient(ellipse at 35% 22%, rgba(255, 212, 158, 0.28), transparent 66%),
+    linear-gradient(rgba(150, 41, 32, 0.15), rgba(82, 18, 12, 0.55)),
+    var(--hud-red-texture);
+  background-position: center;
+  background-size: 100% 100%, 100% 100%, 108% 108%;
+  box-shadow:
+    inset 0 -0.5em 0.8em rgba(57, 10, 5, 0.6),
+    inset 0 0.12em 0.2em rgba(255, 218, 170, 0.42),
+    0 0 0 1px var(--hud-gold-deep);
+}
+
+.hud[data-scene='kezhan'] .hud-seal__label {
+  color: #fff4dd;
+  text-shadow: 0 -1px 0 rgba(65, 12, 6, 0.85), 0 1px 0 rgba(255, 225, 178, 0.2);
+}
+
+/* 已盖牌时保留盖印动画，并把红漆压成深朱色，与可点击的亮漆钮区分。 */
+.hud[data-scene='kezhan'] .hud-seal.is-sealed .hud-seal__face {
+  background-image:
+    linear-gradient(rgba(80, 16, 10, 0.55), rgba(51, 9, 5, 0.74)),
+    var(--hud-red-texture);
+  background-size: 100% 100%, 108% 108%;
+  box-shadow:
+    inset 0 0 0 0.1em rgba(227, 179, 102, 0.35),
+    inset 0 -0.5em 0.8em rgba(42, 6, 3, 0.6),
+    0 0 0 1px var(--hud-gold-deep);
+}
+
+/* 每枚铜钱仍代表 1 点 Mana；方孔由伪元素绘制，不增加布局宽度或遮挡数字。 */
+.hud[data-scene='kezhan'] .hud-bead {
+  position: relative;
+  background: linear-gradient(135deg, #f1d28c 0%, #c39b53 38%, #987037 72%, #dfb768 100%);
+  box-shadow: inset 0 0 0 1px #7a5a28, 0 1px 1.5px rgba(20, 9, 3, 0.65);
+}
+
+.hud[data-scene='kezhan'] .hud-bead::after {
+  content: '';
+  position: absolute;
+  inset: 34%;
+  background: var(--hud-lacquer-deep);
+  box-shadow: 0 0 0 0.5px #7a5a28;
+}
+
+.hud[data-scene='kezhan'] .hud-bead.is-spent {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--hud-gold);
+  opacity: 0.45;
+}
+
+.hud[data-scene='kezhan'] .hud-bead.is-spent::after {
+  opacity: 0.45;
+}
+
+/* 窄屏抽屉只用一层木面；内部面板继续按原规则去框，避免多层纹理挤满小屏。 */
+.hud[data-scene='kezhan'] .hud-drawer {
+  background-color: var(--hud-lacquer-deep);
+  background-image: linear-gradient(rgba(45, 23, 11, 0.74), rgba(28, 13, 6, 0.88)), var(--hud-walnut-texture);
+  background-position: center;
+  background-size: 100% 100%, 108% 108%;
+}
+
+.hud[data-scene='kezhan'] .hud-drawer .hud-board,
+.hud[data-scene='kezhan'] .hud-drawer .hud-dock__board {
+  background: none;
+}
+
+.hud[data-scene='kezhan'] .hud-drawer .hud-board + .hud-board {
+  background: var(--hud-hairline) top / 100% 1px no-repeat;
+}

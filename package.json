@@ -1,0 +1,13 @@
+{
+  "name": "nft-card-game",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "setup:training": "npm ci --prefix client && npm ci --prefix training-server",
+    "start": "npm --prefix client run training",
+    "local:up": "node tools/local-stack.mjs up",
+    "local:down": "node tools/local-stack.mjs down",
+    "local:logs": "node tools/local-stack.mjs logs"
+  }
+}

@@ -1,0 +1,15 @@
+FROM node:22-alpine
+WORKDIR /game/asset-server
+COPY asset-server/package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY asset-server/src ./src
+
+WORKDIR /game/web3
+COPY web3/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY web3/hardhat.config.ts web3/tsconfig.json ./
+COPY web3/contracts ./contracts
+RUN node node_modules/hardhat/dist/src/cli.js build
+COPY web3/card-art/png ./card-art/png
+COPY web3/scripts ./scripts
+COPY client/src/assets/cards/card-fire-person-portrait.webp /game/client/src/assets/cards/card-fire-person-portrait.webp

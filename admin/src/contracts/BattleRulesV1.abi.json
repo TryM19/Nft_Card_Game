@@ -1,0 +1,1061 @@
+[
+  {
+    "inputs": [
+      {
+        "internalType": "contract AvaxGodsCardsV2",
+        "name": "cards_",
+        "type": "address"
+      },
+      {
+        "internalType": "address",
+        "name": "battle_",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "constructor"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "index",
+        "type": "uint256"
+      }
+    ],
+    "name": "InvalidEffect",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "matchId",
+        "type": "uint256"
+      }
+    ],
+    "name": "MatchAlreadyStarted",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "MoveTooLarge",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "NotAdmin",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      }
+    ],
+    "name": "NotBattle",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillId",
+        "type": "uint32"
+      }
+    ],
+    "name": "SameSkill",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "TooManyEffects",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "cardId",
+        "type": "uint256"
+      }
+    ],
+    "name": "UnknownCard",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "matchId",
+        "type": "uint256"
+      }
+    ],
+    "name": "UnknownMatch",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillId",
+        "type": "uint32"
+      }
+    ],
+    "name": "UnknownSkill",
+    "type": "error"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint64",
+        "name": "version",
+        "type": "uint64"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "cardId",
+        "type": "uint256"
+      },
+      {
+        "components": [
+          {
+            "internalType": "int32",
+            "name": "hp",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "mana",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "attack",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "defense",
+            "type": "int32"
+          }
+        ],
+        "indexed": false,
+        "internalType": "struct BattleRulesV1.CardBonus",
+        "name": "bonus",
+        "type": "tuple"
+      }
+    ],
+    "name": "CardBonusSet",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint64",
+        "name": "version",
+        "type": "uint64"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint32",
+        "name": "skillA",
+        "type": "uint32"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint32",
+        "name": "skillB",
+        "type": "uint32"
+      },
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "indexed": false,
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "effects",
+        "type": "tuple[]"
+      }
+    ],
+    "name": "ComboEffectsSet",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "matchId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "configVersion",
+        "type": "uint64"
+      }
+    ],
+    "name": "MatchStateCreated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "matchId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint32",
+        "name": "round",
+        "type": "uint32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool[2]",
+        "name": "acted",
+        "type": "bool[2]"
+      },
+      {
+        "indexed": false,
+        "internalType": "int256[2]",
+        "name": "damageTaken",
+        "type": "int256[2]"
+      },
+      {
+        "indexed": false,
+        "internalType": "int256[2]",
+        "name": "hp",
+        "type": "int256[2]"
+      },
+      {
+        "indexed": false,
+        "internalType": "int256[2]",
+        "name": "mana",
+        "type": "int256[2]"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "outcome",
+        "type": "uint8"
+      }
+    ],
+    "name": "RoundResolved",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint64",
+        "name": "version",
+        "type": "uint64"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint32",
+        "name": "skillId",
+        "type": "uint32"
+      },
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "indexed": false,
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "effects",
+        "type": "tuple[]"
+      }
+    ],
+    "name": "SkillEffectsSet",
+    "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "BASE_PLAY_COST",
+    "outputs": [
+      {
+        "internalType": "int256",
+        "name": "",
+        "type": "int256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "DEFENSE_RESTORE",
+    "outputs": [
+      {
+        "internalType": "int256",
+        "name": "",
+        "type": "int256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "IDLE_RESTORE",
+    "outputs": [
+      {
+        "internalType": "int256",
+        "name": "",
+        "type": "int256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_EFFECTS_PER_ENTRY",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_EFFECT_VALUE",
+    "outputs": [
+      {
+        "internalType": "int32",
+        "name": "",
+        "type": "int32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_MOVE_BYTES",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_PLAYS_PER_ROUND",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_ROUNDS",
+    "outputs": [
+      {
+        "internalType": "uint32",
+        "name": "",
+        "type": "uint32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_SKILLS_PER_CARD",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "START_HP",
+    "outputs": [
+      {
+        "internalType": "int256",
+        "name": "",
+        "type": "int256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "START_MANA",
+    "outputs": [
+      {
+        "internalType": "int256",
+        "name": "",
+        "type": "int256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "battle",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "cards",
+    "outputs": [
+      {
+        "internalType": "contract AvaxGodsCardsV2",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes",
+        "name": "move",
+        "type": "bytes"
+      }
+    ],
+    "name": "checkMoveFormat",
+    "outputs": [],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "configVersion",
+    "outputs": [
+      {
+        "internalType": "uint64",
+        "name": "",
+        "type": "uint64"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "cardId",
+        "type": "uint256"
+      }
+    ],
+    "name": "getCardBonus",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "int32",
+            "name": "hp",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "mana",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "attack",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "defense",
+            "type": "int32"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.CardBonus",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "cardId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint64",
+        "name": "version",
+        "type": "uint64"
+      }
+    ],
+    "name": "getCardBonusAt",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "int32",
+            "name": "hp",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "mana",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "attack",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "defense",
+            "type": "int32"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.CardBonus",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillA",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint32",
+        "name": "skillB",
+        "type": "uint32"
+      }
+    ],
+    "name": "getComboEffects",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillA",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint32",
+        "name": "skillB",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint64",
+        "name": "version",
+        "type": "uint64"
+      }
+    ],
+    "name": "getComboEffectsAt",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "getComboPairs",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "uint32",
+            "name": "skillA",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "skillB",
+            "type": "uint32"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.ComboPair[]",
+        "name": "",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "matchId",
+        "type": "uint256"
+      }
+    ],
+    "name": "getMatchState",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "bool",
+            "name": "started",
+            "type": "bool"
+          },
+          {
+            "internalType": "uint64",
+            "name": "configVersion",
+            "type": "uint64"
+          },
+          {
+            "internalType": "uint32",
+            "name": "round",
+            "type": "uint32"
+          },
+          {
+            "components": [
+              {
+                "internalType": "int256",
+                "name": "hp",
+                "type": "int256"
+              },
+              {
+                "internalType": "int256",
+                "name": "mana",
+                "type": "int256"
+              },
+              {
+                "components": [
+                  {
+                    "internalType": "uint256",
+                    "name": "cardId",
+                    "type": "uint256"
+                  },
+                  {
+                    "internalType": "uint8",
+                    "name": "pointsLeft",
+                    "type": "uint8"
+                  },
+                  {
+                    "internalType": "uint8[]",
+                    "name": "usesLeft",
+                    "type": "uint8[]"
+                  }
+                ],
+                "internalType": "struct BattleRulesV1.CardSlot[]",
+                "name": "slots",
+                "type": "tuple[]"
+              },
+              {
+                "components": [
+                  {
+                    "internalType": "enum BattleRulesV1.EffectKind",
+                    "name": "kind",
+                    "type": "uint8"
+                  },
+                  {
+                    "internalType": "int32",
+                    "name": "value",
+                    "type": "int32"
+                  },
+                  {
+                    "internalType": "uint32",
+                    "name": "firstRound",
+                    "type": "uint32"
+                  },
+                  {
+                    "internalType": "uint32",
+                    "name": "lastRound",
+                    "type": "uint32"
+                  }
+                ],
+                "internalType": "struct BattleRulesV1.ActiveEffect[]",
+                "name": "effects",
+                "type": "tuple[]"
+              }
+            ],
+            "internalType": "struct BattleRulesV1.PlayerState[2]",
+            "name": "players",
+            "type": "tuple[2]"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.MatchState",
+        "name": "",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillId",
+        "type": "uint32"
+      }
+    ],
+    "name": "getSkillEffects",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillId",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint64",
+        "name": "version",
+        "type": "uint64"
+      }
+    ],
+    "name": "getSkillEffectsAt",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "",
+        "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "matchId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bytes",
+        "name": "move0",
+        "type": "bytes"
+      },
+      {
+        "internalType": "bytes",
+        "name": "move1",
+        "type": "bytes"
+      }
+    ],
+    "name": "resolveRound",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "outcome",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "cardId",
+        "type": "uint256"
+      },
+      {
+        "components": [
+          {
+            "internalType": "int32",
+            "name": "hp",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "mana",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "attack",
+            "type": "int32"
+          },
+          {
+            "internalType": "int32",
+            "name": "defense",
+            "type": "int32"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.CardBonus",
+        "name": "bonus",
+        "type": "tuple"
+      }
+    ],
+    "name": "setCardBonus",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillA",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint32",
+        "name": "skillB",
+        "type": "uint32"
+      },
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "effects",
+        "type": "tuple[]"
+      }
+    ],
+    "name": "setComboEffects",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "skillId",
+        "type": "uint32"
+      },
+      {
+        "components": [
+          {
+            "internalType": "enum BattleRulesV1.EffectKind",
+            "name": "kind",
+            "type": "uint8"
+          },
+          {
+            "internalType": "int32",
+            "name": "value",
+            "type": "int32"
+          },
+          {
+            "internalType": "uint8",
+            "name": "duration",
+            "type": "uint8"
+          }
+        ],
+        "internalType": "struct BattleRulesV1.SkillEffect[]",
+        "name": "effects",
+        "type": "tuple[]"
+      }
+    ],
+    "name": "setSkillEffects",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "matchId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256[8]",
+        "name": "deck0",
+        "type": "uint256[8]"
+      },
+      {
+        "internalType": "uint256[8]",
+        "name": "deck1",
+        "type": "uint256[8]"
+      }
+    ],
+    "name": "startMatch",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  }
+]

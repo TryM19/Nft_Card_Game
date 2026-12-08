@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="670" viewBox="0 0 520 670">
+  <!-- 水牢（水）：水柱围成的牢笼，里面困着一团暗下去的火（水克火），四周冒着水泡。
+       主体画在中间一段：3D 卡面只露出大约第 175 ~ 495 行（基础卡牌第 2 步，11-04） -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#062236"/>
+      <stop offset="0.6" stop-color="#031420"/>
+      <stop offset="1" stop-color="#01080e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.55" r="0.55">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.42"/>
+      <stop offset="0.5" stop-color="#0ea5e9" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0369a1" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#38bdf8"/>
+      <stop offset="0.55" stop-color="#e0f2fe"/>
+      <stop offset="1" stop-color="#0284c7" stop-opacity="0.9"/>
+    </linearGradient>
+    <linearGradient id="arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e0f2fe"/>
+      <stop offset="0.5" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#0369a1"/>
+    </linearGradient>
+    <radialGradient id="flame" cx="0.5" cy="0.75" r="0.7">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="0.4" stop-color="#fb923c"/>
+      <stop offset="1" stop-color="#b91c1c"/>
+    </radialGradient>
+    <filter id="bloom" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0.62" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.65"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 底色、属性水印、蓝光 -->
+  <rect width="520" height="670" fill="url(#bg)"/>
+  <text x="260" y="480" font-size="420" text-anchor="middle" font-family="KaiTi, STKaiti, serif" fill="#38bdf8" fill-opacity="0.08">水</text>
+  <rect width="520" height="670" fill="url(#glow)"/>
+
+  <!-- 地上的水波 -->
+  <g fill="none" stroke="#7dd3fc">
+    <ellipse cx="260" cy="470" rx="196" ry="34" stroke-opacity="0.16" stroke-width="2"/>
+    <ellipse cx="260" cy="470" rx="164" ry="27" stroke-opacity="0.28" stroke-width="2.5"/>
+  </g>
+  <ellipse cx="260" cy="468" rx="140" ry="22" fill="#0ea5e9" fill-opacity="0.35"/>
+
+  <!-- 牢里困着的火，暗下去了 -->
+  <circle cx="260" cy="372" r="64" fill="#38bdf8" fill-opacity="0.1" stroke="#bae6fd" stroke-opacity="0.3" stroke-width="2"/>
+  <path d="M 260 424 C 234 414, 226 384, 242 358 C 246 374, 254 378, 256 370 C 252 350, 260 330, 278 318 C 276 342, 294 354, 292 382 C 292 406, 278 422, 260 424 Z" fill="url(#flame)" opacity="0.5"/>
+
+  <!-- 水柱：六根，带一点波纹 -->
+  <g fill="url(#bar)" filter="url(#bloom)">
+    <path d="M 128 228 C 122 286, 134 344, 126 404 C 122 432, 128 452, 126 470 L 142 470 C 144 452, 138 432, 142 404 C 150 344, 138 286, 144 228 Z"/>
+    <path d="M 180 220 C 174 280, 186 340, 178 400 C 174 430, 180 452, 178 472 L 194 472 C 196 452, 190 430, 194 400 C 202 340, 190 280, 196 220 Z"/>
+    <path d="M 226 216 C 220 278, 232 338, 224 398 C 220 430, 226 452, 224 474 L 240 474 C 242 452, 236 430, 240 398 C 248 338, 236 278, 242 216 Z"/>
+    <path d="M 278 216 C 284 278, 272 338, 280 398 C 284 430, 278 452, 280 474 L 296 474 C 294 452, 300 430, 296 398 C 288 338, 300 278, 294 216 Z"/>
+    <path d="M 324 220 C 330 280, 318 340, 326 400 C 330 430, 324 452, 326 472 L 342 472 C 340 452, 346 430, 342 400 C 334 340, 346 280, 340 220 Z"/>
+    <path d="M 376 228 C 382 286, 370 344, 378 404 C 382 432, 376 452, 378 470 L 394 470 C 392 452, 398 432, 394 404 C 386 344, 398 286, 392 228 Z"/>
+  </g>
+
+  <!-- 牢顶：一道水做的拱，边上往下滴水 -->
+  <path d="M 118 236 C 150 160, 370 160, 402 236" fill="none" stroke="url(#arch)" stroke-width="18" stroke-linecap="round" filter="url(#bloom)"/>
+  <ellipse cx="260" cy="226" rx="142" ry="16" fill="none" stroke="#bae6fd" stroke-opacity="0.55" stroke-width="4"/>
+  <g fill="#7dd3fc" fill-opacity="0.8">
+    <path d="M 160 250 C 156 258, 156 264, 160 266 C 164 264, 164 258, 160 250 Z"/>
+    <path d="M 360 254 C 356 262, 356 268, 360 270 C 364 268, 364 262, 360 254 Z"/>
+    <path d="M 210 246 C 207 252, 207 257, 210 259 C 213 257, 213 252, 210 246 Z"/>
+  </g>
+
+  <!-- 水泡 -->
+  <g fill="none" stroke="#bae6fd">
+    <circle cx="98" cy="330" r="10" stroke-opacity="0.45" stroke-width="2"/>
+    <circle cx="420" cy="300" r="13" stroke-opacity="0.45" stroke-width="2"/>
+    <circle cx="440" cy="400" r="7" stroke-opacity="0.35" stroke-width="2"/>
+    <circle cx="80" cy="420" r="6" stroke-opacity="0.35" stroke-width="2"/>
+    <circle cx="452" cy="230" r="5" stroke-opacity="0.3" stroke-width="1.5"/>
+    <circle cx="70" cy="250" r="5" stroke-opacity="0.3" stroke-width="1.5"/>
+  </g>
+
+  <rect width="520" height="670" fill="url(#vignette)"/>
+</svg>

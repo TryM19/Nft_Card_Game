@@ -1,0 +1,114 @@
+# 在一台机器上一键启动四个服务：游戏、后台、资源服务、IPFS 节点（合约在链上，不需要容器）：
+#   0. 链节点 avago 是单独起的容器（不在这个文件里，见 docs/分布式部署.md 0.1），游戏、后台读链和水龙头都要它在跑
+#   1. 复制 .env.example 为 .env，至少填好 ADMIN_TOKEN（要开水龙头再填 FAUCET_PRIVATE_KEY）
+#   2. docker compose up -d --build
+#   3. 第一次启动后导入游戏现有资源：
+#      docker compose run --rm asset-server node --disable-warning=ExperimentalWarning scripts/seed.js
+# 打开：游戏 http://localhost:8080 ，后台 http://localhost:8081 ，资源服务 http://localhost:4000 ，训练服务 http://localhost:4100（11-06）
+# 三个服务也可以分别部署到不同主机，见 docs/分布式部署.md
+services:
+  # IPFS 节点（Kubo）：存链上卡牌 NFT 的卡面图片和元数据 JSON（链改造阶段 C）。
+  # 数据目录由 .env 的 IPFS_DATA_DIR 决定（本机是 D:/ipfs），删容器、down -v 都不会丢；链上卡种只认 CID，数据丢了卡就没有图。
+  # 管理接口 5001 只绑本机，给资源服务用；节点间通信端口 4001 不对外开放（要开放时加 4001:4001 和 4001:4001/udp）；
+  # 自带网关（容器内 8080）不发布，浏览器经资源服务的 /ipfs/<CID> 看内容。
+  ipfs:
+    image: ipfs/kubo:v0.43.1
+    ports:
+      - "127.0.0.1:5001:5001"
+    volumes:
+      - type: bind
+        source: ${IPFS_DATA_DIR:-./ipfs-data}
+        target: /data/ipfs
+        bind:
+          create_host_path: true
+    restart: unless-stopped
+
+  asset-server:
+    build: ./asset-server
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      PUBLIC_BASE_URL: ${ASSET_PUBLIC_URL:-http://localhost:4000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?请先在 .env 里设置 ADMIN_TOKEN}
+      CLIENT_ASSETS_DIR: /client-assets
+      # 在 compose 的内部网络里按服务名访问 IPFS 节点
+      IPFS_API_URL: http://ipfs:5001
+
+      # 水龙头（对战改造第 4 步）：游戏里领 02 时从这个账户转账。不设 FAUCET_PRIVATE_KEY 就关闭水龙头
+      FAUCET_PRIVATE_KEY: ${FAUCET_PRIVATE_KEY:-}
+      # 容器里的 127.0.0.1 是容器自己，连不到这台电脑上的链节点，所以默认走 host.docker.internal（见下面的 extra_hosts）。
+      # 链节点在别的机器上时，在 .env 里把 FAUCET_RPC_URL 设成它的 RPC 地址
+      FAUCET_RPC_URL: ${FAUCET_RPC_URL:-http://host.docker.internal:9650/ext/bc/4AvstMu2f8w7WM3LuUdjH5H1KiCQThVtaTJXEF1Mjn51zRan2/rpc}
+      # 下面三项留空就用资源服务的默认值：chainId 20261017、每次领 5（11-03 起）、余额低于 0.02 才能领
+      FAUCET_CHAIN_ID: ${FAUCET_CHAIN_ID:-}
+      FAUCET_AMOUNT: ${FAUCET_AMOUNT:-}
+      FAUCET_MIN_BALANCE: ${FAUCET_MIN_BALANCE:-}
+
+    # Docker Desktop 自带 host.docker.internal；Linux 上的 Docker 引擎要加这一行才能用它访问宿主机
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - ipfs
+    volumes:
+      - asset-data:/app/data
+      - asset-uploads:/app/uploads
+      # 只给导入脚本用：把游戏前端的资源目录只读挂进来
+      - ./client/src/assets:/client-assets:ro
+    restart: unless-stopped
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_ASSET_API_URL: ${ASSET_PUBLIC_URL:-http://localhost:4000}
+        # 游戏连的链和卡牌合约 v2（对战改造第 4 步起游戏从 Fuji 换到这条链）；留空就用代码里的默认值（本机节点、第 5 步部署的卡牌合约 v2）。
+        # 读链的 RPC 是在玩家浏览器里访问的，节点只绑本机时游戏也只能在这台电脑上玩
+        VITE_L1_RPC_URL: ${L1_RPC_URL:-}
+        VITE_L1_CHAIN_ID: ${L1_CHAIN_ID:-}
+        VITE_L1_CHAIN_NAME: ${L1_CHAIN_NAME:-}
+        VITE_CARDS_ADDRESS: ${CARDS_ADDRESS:-}
+        VITE_POOL_ADDRESS: ${POOL_ADDRESS:-}
+        VITE_ADMIN_URL: ${ADMIN_PUBLIC_URL:-}
+        # 训练服务的对外地址（训练场第 8 步，11-06）：训练局不上链，游戏在玩家浏览器里直接连它
+        VITE_TRAINING_API_URL: ${TRAINING_PUBLIC_URL:-http://localhost:4100}
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  admin:
+    build:
+      context: ./admin
+      args:
+        VITE_ASSET_API_URL: ${ASSET_PUBLIC_URL:-http://localhost:4000}
+        # 「链上卡牌」页面连的链和卡牌合约（链改造阶段 D）；留空就用代码里的默认值（本机节点、对战改造第 5 步部署的卡牌合约 v2）
+        VITE_L1_RPC_URL: ${L1_RPC_URL:-}
+        VITE_L1_CHAIN_ID: ${L1_CHAIN_ID:-}
+        VITE_L1_CHAIN_NAME: ${L1_CHAIN_NAME:-}
+        VITE_CARDS_ADDRESS: ${CARDS_ADDRESS:-}
+        VITE_POOL_ADDRESS: ${POOL_ADDRESS:-}
+    ports:
+      - "8081:80"
+    restart: unless-stopped
+
+  # 训练服务（训练场第 8 步，11-06）：不上链的训练局（照规则合约 v3 用 JS 结算）和陪练 NPC「训练师」。
+  # 只读链（卡种、规则数值）、不发交易、没有私钥；训练局只存在内存里，容器重启就没了
+  training-server:
+    build: ./training-server
+    ports:
+      - "4100:4100"
+    environment:
+      PORT: 4100
+      CORS_ORIGINS: ${TRAINING_CORS_ORIGINS:-http://localhost:8080}
+      # 和水龙头一样：容器里连这台电脑上的链节点要走 host.docker.internal
+      RPC_URL: ${TRAINING_RPC_URL:-http://host.docker.internal:9650/ext/bc/4AvstMu2f8w7WM3LuUdjH5H1KiCQThVtaTJXEF1Mjn51zRan2/rpc}
+      CHAIN_ID: ${L1_CHAIN_ID:-20261017}
+      CARDS_ADDRESS: ${CARDS_ADDRESS:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  asset-data:
+  asset-uploads:

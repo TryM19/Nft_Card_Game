@@ -1,0 +1,20 @@
+{
+  "name": "training-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AVAX Gods 训练服务：不上链的训练局（照规则合约 v3 用 JS 结算）和陪练 NPC",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "viem": "^2.57.8"
+  }
+}
